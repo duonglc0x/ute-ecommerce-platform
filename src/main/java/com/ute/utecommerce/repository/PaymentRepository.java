@@ -1,0 +1,18 @@
+package com.ute.utecommerce.repository;
+
+import com.ute.utecommerce.constant.PaymentStatus;
+import com.ute.utecommerce.entity.Payment;
+import java.util.List;
+import java.util.Optional;
+import org.springframework.data.jpa.repository.JpaRepository;
+
+public interface PaymentRepository extends JpaRepository<Payment, Long> {
+
+    Optional<Payment> findByTransactionCode(String transactionCode);
+
+    Optional<Payment> findByProviderAndProviderTransactionId(String provider, String providerTransactionId);
+
+    List<Payment> findByOrder_IdOrderByCreatedAtDescIdDesc(Long orderId);
+
+    List<Payment> findByOrder_IdAndStatus(Long orderId, PaymentStatus status);
+}
