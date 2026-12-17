@@ -32,3 +32,12 @@ build/
 ### VS Code ###
 .vscode/
 .env
+.github
+doc/design
+orchestration
+AGENTS.md
+.codex
+.agents
+skills-lock.json
+skills
+doc

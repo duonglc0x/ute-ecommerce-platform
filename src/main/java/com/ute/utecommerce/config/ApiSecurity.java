@@ -1,0 +1,52 @@
+package com.ute.utecommerce.config;
+
+import com.ute.utecommerce.service.TokenService;
+import jakarta.servlet.*;
+import jakarta.servlet.http.*;
+import java.io.IOException;
+import org.springframework.context.annotation.*;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.http.SessionCreationPolicy;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+@Configuration
+public class ApiSecurity {
+    @Bean
+    BCryptPasswordEncoder passwords() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    SecurityFilterChain security(HttpSecurity http, TokenService tokens) throws Exception {
+        return http.sessionManagement(s -> s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .csrf(c -> c.ignoringRequestMatchers("/api/**"))
+                .exceptionHandling(e -> e.authenticationEntryPoint((req,res,ex) -> res.setStatus(401))
+                        .accessDeniedHandler((req,res,ex) -> res.setStatus(403)))
+                .authorizeHttpRequests(a -> a
+                        .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
+                        .requestMatchers("/css/**", "/js/**", "/images/**").permitAll()
+                        .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/verify",
+                                "/api/auth/resend", "/api/auth/forgot-password", "/api/auth/reset-password",
+                                "/api/auth/refresh").permitAll()
+                        .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/seller/**").hasRole("SELLER")
+                        .requestMatchers("/api/customer/**").hasRole("CUSTOMER")
+                        .anyRequest().authenticated())
+                .addFilterBefore(new OncePerRequestFilter() {
+                    @Override
+                    protected void doFilterInternal(HttpServletRequest req, HttpServletResponse res, FilterChain chain)
+                            throws ServletException, IOException {
+                        String header = req.getHeader("Authorization");
+                        if (header != null && header.startsWith("Bearer ")) {
+                            var auth = tokens.authenticate(header.substring(7));
+                            if (auth != null) SecurityContextHolder.getContext().setAuthentication(auth);
+                        }
+                        chain.doFilter(req, res);
+                    }
+                }, UsernamePasswordAuthenticationFilter.class).build();
+    }
+}
