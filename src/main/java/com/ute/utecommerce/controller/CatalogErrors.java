@@ -1,0 +1,33 @@
+package com.ute.utecommerce.controller;
+
+import java.util.Map;
+import org.springframework.dao.ConcurrencyFailureException;
+import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.server.ResponseStatusException;
+
+@RestControllerAdvice(assignableTypes = {ProductController.class, TaxonomyController.class, InventoryController.class})
+public class CatalogErrors {
+    @ExceptionHandler(ResponseStatusException.class)
+    ResponseEntity<?> rejected(ResponseStatusException error) {
+        return ResponseEntity.status(error.getStatusCode()).body(Map.of("message",
+                error.getReason() == null ? "Không thể thực hiện yêu cầu." : error.getReason()));
+    }
+
+    @ExceptionHandler({DataIntegrityViolationException.class, ConcurrencyFailureException.class})
+    ResponseEntity<?> conflict() {
+        return ResponseEntity.status(409).body(Map.of("message",
+                "Dữ liệu xung đột. Kiểm tra mã SKU, đường dẫn hoặc tải lại dữ liệu mới nhất."));
+    }
+
+    @ExceptionHandler({MethodArgumentNotValidException.class, HandlerMethodValidationException.class,
+            HttpMessageNotReadableException.class})
+    ResponseEntity<?> invalid() {
+        return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng kiểm tra định dạng và giá trị đã nhập."));
+    }
+}

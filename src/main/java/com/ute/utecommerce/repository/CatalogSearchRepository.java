@@ -1,0 +1,40 @@
+package com.ute.utecommerce.repository;
+
+import com.ute.utecommerce.entity.ProductVariant;
+import java.math.BigDecimal;
+import java.util.List;
+import java.util.Set;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.Query;
+import org.springframework.data.repository.Repository;
+
+public interface CatalogSearchRepository extends Repository<ProductVariant, Long> {
+    String VISIBLE = """
+            from ProductVariant v join v.product p join p.shop s left join p.brand b
+            where p.deletedAt is null and p.status = ACTIVE and p.approvalStatus = APPROVED
+              and s.status = ACTIVE and (b.id is null or b.status = 'ACTIVE')
+              and p.category.id in :categoryIds and v.status = 'ACTIVE'
+            """;
+    String FILTERS = """
+              and (:brandId is null or b.id = :brandId)
+              and (:minPrice is null or v.price >= :minPrice)
+              and (:maxPrice is null or v.price <= :maxPrice)
+              and (:inStock = false or v.stockQuantity > v.reservedQuantity)
+              and (locate(lower(:q), lower(p.name)) > 0 or locate(lower(:q), lower(b.name)) > 0
+                   or locate(lower(:q), lower(v.sku)) > 0)
+            """;
+
+    @Query(value = "select p.id " + VISIBLE + FILTERS + """
+            group by p.id
+            order by case when :sort = 'priceAsc' then min(v.price) end asc,
+                     case when :sort = 'priceDesc' then min(v.price) end desc, p.id desc
+            """, countQuery = "select count(distinct p.id) " + VISIBLE + FILTERS)
+    Page<Long> search(String q, Set<Long> categoryIds, Long brandId, BigDecimal minPrice,
+                      BigDecimal maxPrice, boolean inStock, String sort, Pageable page);
+
+    @Query("select count(v) " + VISIBLE + " and p.id = :id")
+    long visibleVariantCount(Long id, Set<Long> categoryIds);
+
+    List<ProductVariant> findByProduct_IdInOrderByPriceAscIdAsc(List<Long> ids);
+}
