@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shopping :: head('Giỏ hàng')}"></head>
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main class="shopping">
+    <th:block th:replace="~{fragments/shopping :: intro}"></th:block>
+    <div class="sh-layout" id="sh-layout" hidden>
+        <div id="sh-cart" class="sh-stack" hidden>
+            <div class="sh-panel sh-bar">
+                <label><input type="checkbox" id="sh-all">Chọn tất cả</label>
+                <button type="button" class="sh-remove" id="sh-remove">
+                    <svg aria-hidden="true"><use href="#sh-bin"/></svg>Xóa đã chọn
+                </button>
+            </div>
+            <div id="sh-shops" class="sh-stack"></div>
+        </div>
+        <aside th:replace="~{fragments/shopping :: summary(~{::actions})}">
+            <th:block th:fragment="actions">
+                <button type="button" class="sh-button sh-gold" id="sh-next" hidden>Tiến hành thanh toán<svg aria-hidden="true"><use href="#sh-arrow"/></svg></button>
+                <a href="/products" id="sh-shop" class="sh-button">Tiếp tục mua sắm</a>
+                <small class="sh-note" id="sh-local">Giỏ hàng được lưu trên trình duyệt này.</small>
+            </th:block>
+        </aside>
+    </div>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

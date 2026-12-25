@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shopping :: head('Đặt hàng thử thành công')}"></head>
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main class="shopping">
+    <th:block th:replace="~{fragments/shopping :: intro}"></th:block>
+    <section class="sh-panel sh-center" id="sh-success" hidden>
+        <div class="sh-complete"><svg aria-hidden="true"><use href="#sh-check"/></svg></div>
+        <h1>Đặt hàng thử thành công!</h1>
+        <p>Đây là đơn mô phỏng trên trình duyệt. Không có đơn hàng thực tế, giao hàng hay thanh toán. Giỏ hàng của bạn được giữ nguyên.</p>
+        <div class="sh-code">
+            Mã đơn thử <strong id="sh-order-code"></strong>
+            <button type="button" id="sh-copy-code" aria-label="Sao chép mã đơn thử"><svg aria-hidden="true"><use href="#sh-copy"/></svg></button>
+        </div>
+        <div id="sh-copied" role="status"></div>
+    </section>
+    <div class="sh-layout" id="sh-layout" hidden>
+        <div class="sh-stack" id="sh-receipt" hidden>
+            <section class="sh-panel sh-pad">
+                <h2>Thông tin nhận hàng</h2>
+                <p>Thông tin bạn điền trên trang thử nghiệm đã được xóa.</p>
+            </section>
+            <div class="sh-fields">
+                <section class="sh-panel sh-pad"><h2>Vận chuyển</h2><p id="sh-shipping-name"></p></section>
+                <section class="sh-panel sh-pad"><h2>Thanh toán</h2><p id="sh-payment-name"></p></section>
+            </div>
+        </div>
+        <aside th:replace="~{fragments/shopping :: summary(~{::actions})}">
+            <th:block th:fragment="actions">
+                <a href="/products" id="sh-shop" class="sh-button sh-gold">Tiếp tục mua sắm</a>
+            </th:block>
+        </aside>
+    </div>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

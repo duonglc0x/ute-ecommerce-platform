@@ -4,32 +4,16 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Sản phẩm | UTECommerce</title>
-    <link rel="icon" href="/images/Logo.png">
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" th:href="@{/css/be-vietnam-pro/font.css}" href="/css/be-vietnam-pro/font.css">
     <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}" href="/css/bootstrap.min.css">
     <link rel="stylesheet" th:href="@{/css/catalog.css}" href="/css/catalog.css">
+    <link rel="stylesheet" href="/css/site.css">
     <script type="module" th:src="@{/js/catalog.js}" src="/js/catalog.js"></script>
 </head>
 <body>
 <a class="skip" href="#content">Đến nội dung chính</a>
-<header>
-    <div class="wrap masthead">
-        <a class="brand" href="/products" aria-label="Sản phẩm UTECommerce">
-            <img src="/images/Logo.png" width="68" height="68" alt="">UTECommerce
-        </a>
-        <form class="search d-flex" role="search" action="/products" method="get">
-            <label class="visually-hidden" for="keyword">Tìm sản phẩm</label>
-            <input id="keyword" type="search" name="q" placeholder="Tìm sản phẩm..." maxlength="255">
-            <button class="gold" aria-label="Tìm kiếm">
-                <svg aria-hidden="true" viewBox="0 0 24 24"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-                <span>Tìm kiếm</span>
-            </button>
-        </form>
-        <a class="manage d-flex align-items-center gap-2" href="/manage">
-            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v11h16V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM9 21v-6h6v6"/></svg>
-            Quản lý
-        </a>
-    </div>
-</header>
+<header th:replace="~{fragments/header :: header}"></header>
 <main id="content" tabindex="-1">
     <div class="wrap" id="feedback" role="status">
         <noscript>Vui lòng bật JavaScript để xem sản phẩm.</noscript>
@@ -118,9 +102,23 @@
                     <span id="sku"></span>
                     <strong id="availability"></strong>
                 </div>
+                <div class="buy-row">
+                    <label for="quantity">Số lượng</label>
+                    <div class="qty-picker">
+                        <button aria-label="Giảm số lượng" id="less">−</button>
+                        <input id="quantity" type="number" value="1" min="1" required>
+                        <button aria-label="Tăng số lượng" id="more">+</button>
+                    </div>
+                </div>
+                <div class="buy-row">
+                    <button class="gold" id="add">Thêm vào giỏ hàng</button>
+                    <button id="buy">Mua ngay</button>
+                    <button id="save-item">Yêu thích</button>
+                </div>
+                <p role="status" id="order-message"></p>
                 <div class="seller d-flex gap-2 align-items-center">
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v11h16V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM9 21v-6h6v6"/></svg>
-                    <span id="shop"></span>
+                    <a id="shop"></a>
                 </div>
             </div>
         </div>
@@ -134,30 +132,7 @@
         </section>
     </article>
 </main>
-<footer>
-    <div class="wrap d-flex align-items-center justify-content-between flex-wrap gap-2">
-        <a class="brand" href="/products"><img src="/images/Logo.png" width="60" height="60" alt="">UTECommerce</a>
-        <a href="/manage">Quản lý sản phẩm</a>
-    </div>
-</footer>
-<template id="card">
-    <article>
-        <a class="panel product">
-            <div class="photo"></div>
-            <div class="card-info">
-                <span class="shop text-truncate"></span>
-                <h3></h3>
-                <div class="prices"></div>
-                <span class="availability"></span>
-                <span class="action">Xem chi tiết</span>
-            </div>
-        </a>
-    </article>
-</template>
-<template id="placeholder">
-    <svg aria-hidden="true" viewBox="0 0 24 24">
-        <path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12M3 7l9 5 9-5M7.5 4.5l9 5v4"/>
-    </svg>
-</template>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<th:block th:replace="~{fragments/cards :: templates}"></th:block>
 </body>
 </html>

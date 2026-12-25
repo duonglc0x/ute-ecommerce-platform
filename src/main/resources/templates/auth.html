@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Tài khoản | UTECommerce</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" th:href="@{/css/be-vietnam-pro/font.css}" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/account.css}" href="/css/account.css">
+    <script type="module" th:src="@{/js/auth.js}" src="/js/auth.js"></script>
+</head>
+<body class="auth-page">
+<main class="auth-panel ac">
+    <section class="auth-art">
+        <a class="auth-brand" href="/">UTECommerce</a>
+        <div>
+            <small>Premium Marketplace</small>
+            <h2 id="headline"></h2>
+            <p id="caption"></p>
+        </div>
+    </section>
+    <section class="auth-box">
+        <div class="text-center">
+            <small data-mode="login">Chào mừng trở lại</small>
+            <h1 id="title">Tài khoản</h1>
+            <p id="hint"></p>
+        </div>
+        <noscript>Vui lòng bật JavaScript để sử dụng các chức năng tài khoản.</noscript>
+        <form class="ac-stack" id="auth-form" method="post" hidden>
+            <label data-mode="register">Họ và tên
+                <input name="fullName" autocomplete="name" required maxlength="255" placeholder="Nhập họ và tên">
+            </label>
+            <label>Email
+                <input name="email" autocomplete="email" type="email" required maxlength="255" placeholder="ban@example.com">
+            </label>
+            <label data-mode="verify reset-password">Mã OTP gồm 6 chữ số
+                <input class="otp" name="otp" autocomplete="one-time-code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required placeholder="••••••">
+            </label>
+            <div data-mode="login register reset-password" class="ac-pass">
+                <label for="password" id="password-label">Mật khẩu</label>
+                <input type="password" id="password" name="password" required autocomplete="current-password" maxlength="72" placeholder="Nhập mật khẩu">
+                <button type="button" data-toggle="password" aria-label="Hiện mật khẩu" aria-pressed="false">Hiện</button>
+            </div>
+            <div data-mode="register reset-password" class="ac-pass">
+                <label for="confirm-password">Xác nhận mật khẩu</label>
+                <input type="password" id="confirm-password" autocomplete="new-password" required minlength="10" maxlength="72" placeholder="Nhập lại mật khẩu">
+                <button type="button" data-toggle="confirm-password" aria-label="Hiện xác nhận mật khẩu" aria-pressed="false">Hiện</button>
+            </div>
+            <div data-mode="login" class="ac-row">
+                <a href="/verify">Xác thực tài khoản</a>
+                <a href="/forgot-password">Quên mật khẩu?</a>
+            </div>
+            <p id="feedback" role="alert"></p>
+            <button type="submit" class="ac-gold" id="submit"></button>
+            <div class="text-center" data-mode="verify reset-password">
+                Chưa nhận được mã? <button class="ac-link" id="resend" type="button">Gửi lại mã</button>
+            </div>
+            <p class="text-center" data-mode="login">Chưa có tài khoản? <a href="/register">Đăng ký ngay</a></p>
+            <p class="text-center" data-mode="register">Đã có tài khoản? <a href="/login">Đăng nhập ngay</a></p>
+            <a class="text-center" data-mode="verify forgot-password reset-password" href="/login">← Quay lại đăng nhập</a>
+            <a class="text-center" data-mode="forgot-password" href="/reset-password">Tôi đã có mã OTP</a>
+        </form>
+    </section>
+</main>
+</body>
+</html>

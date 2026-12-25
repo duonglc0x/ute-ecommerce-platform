@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Khuyến mãi | UTECommerce</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/catalog.css">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/storefront.css">
+    <script type="module" src="/js/storefront.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Đến nội dung chính</a>
+<header th:replace="~{fragments/header :: header}"></header>
+<main id="main" tabindex="-1">
+<section class="store-hero compact">
+    <div class="ute-width"><small>ƯU ĐÃI MUA SẮM</small>
+    <h1>Khuyến mãi</h1><p>Khám phá sản phẩm có giá bán thấp hơn giá niêm yết.</p>
+    <a class="gold" href="#collection-title">Xem sản phẩm ↓</a></div>
+</section>
+<section class="coupon ute-width">
+    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M2 5h20v5a2 2 0 0 0 0 4v5H2v-5a2 2 0 0 0 0-4zM14 5v3m0 3v2m0 3v3"/></svg>
+    <div><small>MÃ DÙNG THỬ</small><h2>Ưu đãi mua sắm</h2><p>Nhập mã <strong>UTE10</strong> để thử giảm 10% trong giỏ hàng. Mã chỉ dùng cho thanh toán mô phỏng.</p></div>
+    <button class="gold" id="copy-code">Sao chép mã</button>
+</section>
+<section class="ute-width collection">
+    <div class="collection-bar"><h2 id="collection-title">Sản phẩm giảm giá</h2><a href="/products">Xem tất cả →</a></div>
+    <p id="loading" role="status">Đang tải sản phẩm…</p>
+    <div class="store-grid" id="fresh"></div>
+    <div id="also" hidden>
+        <div class="collection-bar"><h2>Khám phá thêm</h2><a href="/products">Xem thêm sản phẩm →</a></div>
+        <div class="store-grid" id="more-items"></div>
+    </div>
+</section>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<th:block th:replace="~{fragments/cards :: templates}"></th:block>
+</body>
+</html>

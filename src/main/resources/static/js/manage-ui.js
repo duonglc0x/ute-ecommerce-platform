@@ -7,16 +7,7 @@ export const number = value => value === '' ? null : Number(value);
 export const button = (action, name, kind = '') =>
     `<button type="button" data-action="${action}" class="${kind}">${esc(name)}</button>`;
 
-const paths = {
-    products: 'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5',
-    inventory: 'M2 21V8l10-5 10 5v13H2Z M6 21V11h12v10 M6 15h12 M6 18h12',
-    categories: 'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
-    brands: 'M3 3h9l10 10-9 9L3 12z M8 7a1 1 0 1 0 .01 0',
-    attributes: 'M3 6h12m4 0h2M3 12h2m4 0h12M3 18h10m4 0h4 M15 4h4v4h-4zM5 10h4v4H5zM13 16h4v4h-4z',
-    review: 'M9 4H5v17h14V4h-4 M9 2h6v4H9z M8 13l3 3 5-6',
-    add: 'M5 12h14 M12 5v14'
-};
-export const icon = key => `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="${paths[key]}"/></svg>`;
+import {icon} from './portal.js';
 export const image = (url, kind='thumb') => /^https:\/\//i.test(url)
     ? `<img class="${kind}" src="${esc(url)}" alt="" referrerpolicy="no-referrer">`
     : `<span class="thumb">${icon('products')}</span>`;

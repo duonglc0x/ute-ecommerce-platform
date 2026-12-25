@@ -4,7 +4,8 @@ const url = 'type="url" maxlength="500" pattern="https://.+" placeholder="https:
 const price = 'type="number" min="0" max="9999999999999.99" step="0.01"';
 const integer = 'type="number" min="0" max="2147483647" step="1"';
 const remove = button('remove','Bỏ','danger');
-const photoLine = (item = {}) => `<div class="line">${field('photo','URL ảnh', item.imageUrl, url + ' required')}${remove}</div>`;
+const photoLine = (item = {}) => `<div class="line"><span>${image(item.imageUrl,'photo')}</span>
+    ${field('photo','URL ảnh', item.imageUrl, url + ' required')}${remove}</div>`;
 const specLine = (item = {}) => `<div class="line">${field('spec','Thông số',item.name,'required maxlength="255"')}
     ${field('value','Giá trị',item.value,'required maxlength="10000"')}${remove}</div>`;
 
@@ -48,18 +49,24 @@ export function editProduct(product, data, save) {
     const disabledBrand = product.brandId && !brands.some(b => b.id === product.brandId);
     modal(product.id ? 'Sửa sản phẩm' : 'Thêm sản phẩm', `
         ${product.rejectionReason ? `<p class="block bad">Lý do từ chối · ${esc(product.rejectionReason)}</p>` : ''}
+        <section class="stack block"><h3>Thông tin cơ bản</h3>
         ${titleFields(product,'Tên sản phẩm')}
         <div class="grid">
             ${select('categoryId','Danh mục',[['','Chọn danh mục'],...categoryOptions],product.categoryId,true)}
-            ${select('brandId','Thương hiệu',[['',disabledBrand ? 'Thương hiệu cũ đã ẩn' : 'Không có thương hiệu'],...brandOptions],product.brandId)}
+            ${select('brandId','Thương hiệu',[
+                ...(disabledBrand ? [['','Thương hiệu đã ẩn, chọn lại']] : []),
+                ['none','Không có thương hiệu'],...brandOptions
+            ],product.brandId, true)}
         </div>
         ${area('shortDescription','Mô tả ngắn',product.shortDescription,1000,2)}
-        ${area('description','Mô tả chi tiết',product.description,100000)}
+        ${area('description','Mô tả chi tiết',product.description,100000)}</section>
+        <section class="stack block">
         <div class="between"><h3>Hình ảnh</h3>${button('add-photo','Thêm ảnh')}</div>
         <p class="sub">Ảnh đầu tiên là ảnh chính. Dùng liên kết HTTPS, tối đa 12 ảnh.</p>
-        <div id="photos" class="stack">${(product.images || []).map(photoLine).join('')}</div>
+        <div id="photos" class="stack">${(product.images || []).map(photoLine).join('')}</div></section>
+        <section class="stack block">
         <div class="between"><h3>Thông số kỹ thuật</h3>${button('add-spec','Thêm thông số')}</div>
-        <div id="specs" class="stack">${(product.specifications || []).map(specLine).join('')}</div>
+        <div id="specs" class="stack">${(product.specifications || []).map(specLine).join('')}</div></section>
         <div class="between"><h3>Biến thể</h3>${button('add-sku','Thêm biến thể')}</div>
         <p class="sub">Mỗi biến thể cần mã SKU và tổ hợp thuộc tính riêng. Điều chỉnh số lượng đã lưu tại Tồn kho.</p>
         <div id="skus" class="stack">${(product.variants || [{}]).map(row => skuFields(row,attributes)).join('')}</div>
@@ -73,12 +80,17 @@ export function editProduct(product, data, save) {
                 name:row.querySelector('[name="spec"]').value, value:row.querySelector('[name="value"]').value
             }));
             await save({
-                name:fields.name, slug:fields.slug, categoryId:number(fields.categoryId), brandId:number(fields.brandId),
+                name:fields.name, slug:fields.slug, categoryId:number(fields.categoryId),
+                brandId:fields.brandId === 'none' ? null : number(fields.brandId),
                 status:fields.status, description:fields.description, shortDescription:fields.shortDescription,
                 updatedAt:product.updatedAt, images, specifications, variants
             });
         }, true);
     autoSlug();
+    byId('photos').onchange = ({target}) => {
+        const preview = target.closest('.line').firstElementChild;
+        preview.innerHTML = image(target.validity.valid ? target.value : '', 'photo');
+    };
     const rows = {
         'add-photo':['photos',photoLine,12],
         'add-spec':['specs',specLine,100],
@@ -92,7 +104,8 @@ export function editProduct(product, data, save) {
             const row = target.closest('.line,section');
             const list = row.parentElement;
             row.remove();
-            list.previousElementSibling.querySelector('button')?.focus();
+            const add = { photos:'add-photo', specs:'add-spec', skus:'add-sku' }[list.id];
+            byId('fields').querySelector(`[data-action="${add}"]`).focus();
         } else if (rows[action]) {
             const [id, create, max] = rows[action];
             const list = byId(id);

@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shopping :: head('Thanh toán')}"></head>
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main class="shopping">
+    <th:block th:replace="~{fragments/shopping :: intro}"></th:block>
+    <div class="sh-layout" id="sh-layout" hidden>
+        <form id="sh-checkout" class="sh-stack" method="post" autocomplete="off" hidden>
+            <p class="sh-demo">Đặt hàng thử trên trình duyệt. Chỉ nhập dữ liệu mẫu. Thông tin nhận hàng sẽ không được gửi đi hoặc lưu lại.</p>
+            <section class="sh-panel sh-pad">
+                <h2><span class="sh-step">1</span>Thông tin nhận hàng</h2>
+                <div class="sh-fields">
+                    <label>Họ và tên <span>*</span><input id="sh-name" required maxlength="100" pattern=".*\S.*" placeholder="Nguyễn Văn An"></label>
+                    <label>Số điện thoại <span>*</span><input id="sh-phone" type="tel" required maxlength="15" pattern="(0|\+84)[0-9]{9}" placeholder="0901234567" title="Gồm 10 chữ số bắt đầu bằng 0 hoặc dùng mã vùng +84"></label>
+                    <label>Tỉnh / Thành phố <span>*</span><input required maxlength="100" pattern=".*\S.*" placeholder="TP. Hồ Chí Minh"></label>
+                    <label>Phường / Xã <span>*</span><input required maxlength="100" pattern=".*\S.*" placeholder="Phường Linh Xuân"></label>
+                    <label class="sh-full">Địa chỉ cụ thể <span>*</span><input required maxlength="255" pattern=".*\S.*" placeholder="Số nhà, tên đường, tòa nhà"></label>
+                    <label class="sh-full">Ghi chú giao hàng<textarea rows="2" maxlength="500" placeholder="Ghi chú cho người giao hàng"></textarea></label>
+                </div>
+            </section>
+            <section class="sh-panel sh-pad">
+                <h2><span class="sh-step">2</span>Phương thức vận chuyển</h2>
+                <label class="sh-choice">
+                    <input type="radio" name="delivery" value="standard" checked>
+                    <span>Giao hàng tiêu chuẩn<small>Thời gian mẫu từ 3 đến 5 ngày làm việc</small></span>
+                    <strong>30.000 ₫</strong>
+                </label>
+                <label class="sh-choice">
+                    <input type="radio" name="delivery" value="express">
+                    <span>Giao siêu tốc 2H<small>Mô phỏng giao hàng nội thành</small></span>
+                    <strong>45.000 ₫</strong>
+                </label>
+            </section>
+            <section class="sh-panel sh-pad">
+                <h2><span class="sh-step">3</span>Phương thức thanh toán</h2>
+                <label class="sh-choice"><input type="radio" name="payment" value="cod" checked>Thanh toán khi nhận hàng (COD)</label>
+                <label class="sh-choice"><input type="radio" name="payment" value="qr">Chuyển khoản ngân hàng / QR Pay</label>
+                <label class="sh-choice"><input type="radio" name="payment" value="wallet">Ví điện tử</label>
+                <p class="sh-note">Tất cả hình thức trên đều là mô phỏng. Không chuyển tiền hoặc nhập thông tin ngân hàng.</p>
+            </section>
+        </form>
+        <aside th:replace="~{fragments/shopping :: summary(~{::actions})}">
+            <th:block th:fragment="actions">
+                <button type="submit" class="sh-button sh-gold" form="sh-checkout" id="sh-submit" hidden>Đặt hàng thử</button>
+                <a href="/cart" id="sh-back" class="sh-button" hidden>Quay lại giỏ hàng</a>
+                <small class="sh-note" id="sh-local">Thao tác này chỉ tạo đơn thử trên trình duyệt.</small>
+            </th:block>
+        </aside>
+    </div>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

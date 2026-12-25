@@ -1,0 +1,385 @@
+import {favorites, toggleFavorite, addToCart} from './basket.js';
+import {announce} from './site.js';
+
+const byId = id => document.getElementById(id);
+const content = byId('ac-content');
+const feedback = byId('ac-status');
+const action = byId('ac-action');
+const params = new URLSearchParams(location.search);
+const page = Math.max(0, parseInt(params.get('page'),10) || 0);
+const path = location.pathname;
+const customer = '/customer';
+const token = sessionStorage.getItem('ute-access');
+const statusNames = {
+    PENDING:'Chờ xác nhận', CONFIRMED:'Đã xác nhận', PROCESSING:'Đang chuẩn bị', SHIPPING:'Đang giao',
+    DELIVERED:'Đã giao', COMPLETED:'Hoàn thành', CANCELLED:'Đã hủy', RETURNED:'Đã trả hàng'
+};
+const paymentNames = {
+    PENDING:'Chờ thanh toán', SUCCESS:'Đã thanh toán', PAID:'Đã thanh toán', FAILED:'Thanh toán thất bại',
+    CANCELLED:'Đã hủy', PARTIALLY_REFUNDED:'Hoàn tiền một phần', REFUNDED:'Đã hoàn tiền'
+};
+const escape = text => String(text ?? '').replace(/[&<>"']/g, ch => ({
+    '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
+})[ch]);
+const currency = amount => Number(amount).toLocaleString('vi-VN') + ' ₫';
+const date = value => new Date(value).toLocaleString('vi-VN',{dateStyle:'medium',timeStyle:'short'});
+const image = url => /^https:\/\//i.test(url) ? `<img alt="" src="${escape(url)}" loading="lazy" referrerpolicy="no-referrer">` : '<span class="ac-placeholder">UTE</span>';
+const fullAddress = row => [row.addressDetail,row.ward,row.district,row.province].filter(Boolean).join(', ');
+
+function login() {
+    sessionStorage.removeItem('ute-access');
+    sessionStorage.removeItem('ute-user-id');
+    location.replace('/login?next=' + encodeURIComponent(path + location.search + location.hash));
+}
+
+async function api(route, method = 'GET', body) {
+    const headers = {};
+    if (token) headers.Authorization = 'Bearer ' + token;
+    if (body) headers['Content-Type'] = 'application/json';
+    const response = await fetch('/api' + route, {method,headers,body:JSON.stringify(body)});
+    if (response.status === 401) {
+        if (route === '/account/password') throw new Error('Mật khẩu hiện tại không đúng hoặc phiên đã hết hạn.');
+        login();
+        throw new Error('Vui lòng đăng nhập lại.');
+    }
+    if (!response.ok) {
+        const messages = {
+            400:'Vui lòng kiểm tra các trường đã nhập.',
+            403:'Chức năng này dành cho tài khoản khách hàng.',
+            404:'Không tìm thấy dữ liệu.',
+            409:'Dữ liệu đã thay đổi. Vui lòng tải lại trang.'
+        };
+        throw new Error(messages[response.status] || 'Không thể hoàn tất yêu cầu. Vui lòng thử lại sau.');
+    }
+    if (response.status === 204 || route === '/account/password') return;
+    return response.json();
+}
+
+function message(text, error = false) {
+    feedback.textContent = text;
+    feedback.className = error ? 'ac-error' : 'ac-ok';
+}
+
+function fail(error) {
+    message(error instanceof TypeError ? 'Không tải được dữ liệu. Vui lòng thử lại.' : error.message,true);
+}
+
+function handle(button, operation) {
+    button.onclick = async () => {
+        button.disabled = true;
+        try { await operation(); }
+        catch (error) { fail(error); }
+        finally { button.disabled = false; }
+    };
+}
+
+function heading(title, subtitle, label, operation) {
+    document.title = title + ' | UTECommerce';
+    byId('ac-title').textContent = byId('ac-page').textContent = title;
+    byId('ac-subtitle').textContent = subtitle;
+    action.hidden = !label;
+    if (label) {
+        action.textContent = label;
+        handle(action,operation);
+    }
+    const active = path.startsWith('/account/orders/') ? '/account/orders'
+        : path === '/account' && location.hash === '#password' ? '/account#password' : path;
+    for (const a of document.querySelectorAll('.ac-menu a')) {
+        if (a.getAttribute('href') === active) a.setAttribute('aria-current','page');
+        else a.removeAttribute('aria-current');
+    }
+}
+
+function count(id, number) {
+    byId(id).hidden = !number;
+    byId(id).textContent = number;
+}
+
+function empty(text, explore = false) {
+    return `<div class="ac-card ac-empty"><h2>${escape(text)}</h2>${explore ? '<a class="ac-btn ac-gold" href="/products">Khám phá sản phẩm</a>' : ''}</div>`;
+}
+
+function url(query) {
+    const values = new URLSearchParams(params);
+    for (const [name,value] of Object.entries(query)) {
+        if (value) values.set(name,value);
+        else values.delete(name);
+    }
+    return path + (values.size ? '?' + values : '');
+}
+
+function tabs(options, field, selected) {
+    return `<nav class="ac-tabs" aria-label="Lọc kết quả">${Object.entries(options).map(([value,text]) =>
+        `<a href="${escape(url({[field]:value,page:0}))}" ${value === selected ? 'aria-current="page"' : ''}>${escape(text)}</a>`
+    ).join('')}</nav>`;
+}
+
+function pager(total) {
+    if (total <= 1 && page === 0) return '';
+    return `<nav class="ac-row" aria-label="Phân trang">
+        ${page > 0 ? `<a class="ac-btn" href="${escape(url({page:page - 1}))}">Trang trước</a>` : ''}
+        ${page < total ? `<span>Trang ${page+1} / ${total}</span>` : ''}
+        ${page + 1 < total ? `<a class="ac-btn" href="${escape(url({page:page + 1}))}">Trang sau</a>` : ''}
+    </nav>`;
+}
+
+function identity(user) {
+    const initials = user.fullName.trim().split(/\s+/).slice(-2).map(s => s.charAt(0)).join('').toUpperCase();
+    document.querySelectorAll('.ac-avatar').forEach(node => node.textContent = initials);
+    byId('ac-name').textContent = user.fullName;
+    byId('ac-email').textContent = user.email;
+}
+
+function profile(user) {
+    const profileForm = byId('ac-profile');
+    const changeForm = byId('ac-password');
+    function showForm() {
+        message('');
+        changeForm.reset();
+        const password = location.hash === '#password';
+        profileForm.hidden = password;
+        changeForm.hidden = !password;
+        if (password) heading('Đổi mật khẩu','Sau khi đổi mật khẩu, bạn cần đăng nhập lại trên tất cả thiết bị.');
+        else heading('Hồ sơ của tôi','Quản lý thông tin hồ sơ và số điện thoại liên hệ.');
+    }
+    showForm();
+    window.addEventListener('hashchange',showForm);
+    for (const key of ['fullName','phone','email']) profileForm.elements[key].value = user[key] || '';
+    profileForm.onsubmit = async event => {
+        event.preventDefault();
+        const {fullName,phone} = profileForm.elements;
+        const submit = profileForm.querySelector('button');
+        submit.disabled = true;
+        try {
+            const updated = await api('/account','PUT',{fullName:fullName.value.trim(),phone:phone.value || null});
+            identity(updated);
+            message('Đã lưu thay đổi hồ sơ.');
+        } catch (error) { fail(error); }
+        finally { submit.disabled = false; }
+    };
+    changeForm.onsubmit = async event => {
+        event.preventDefault();
+        const {currentPassword,newPassword,confirm} = Object.fromEntries(new FormData(changeForm));
+        if (newPassword !== confirm) return message('Hai mật khẩu mới không khớp.',true);
+        if (new TextEncoder().encode(newPassword).length > 72) return message('Mật khẩu mới vượt quá giới hạn 72 byte.',true);
+        const submit = changeForm.querySelector('button');
+        submit.disabled = true;
+        try {
+            await api('/account/password','PUT',{currentPassword,newPassword});
+            sessionStorage.setItem('ute-auth-notice','Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
+            sessionStorage.removeItem('ute-access');
+            sessionStorage.removeItem('ute-user-id');
+            location.replace('/login');
+        } catch (error) { fail(error); }
+        finally { submit.disabled = false; }
+    };
+}
+
+const addressesPath = customer + '/addresses';
+function editAddress(row = {}) {
+    const dialog = byId('ac-dialog');
+    const form = byId('ac-address-form');
+    const error = byId('ac-address-error');
+    const submit = form.querySelector('button.ac-gold');
+    byId('ac-dialog-title').textContent = row.id ? 'Cập nhật địa chỉ' : 'Thêm địa chỉ mới';
+    error.textContent = '';
+    form.reset();
+    for (const key of ['receiverName','receiverPhone','province','district','ward','addressDetail']) {
+        form.elements[key].value = row[key] || '';
+    }
+    form.elements.isDefault.checked = form.elements.isDefault.disabled = !!row.isDefault;
+    byId('ac-close').onclick = () => dialog.close();
+    form.onsubmit = async event => {
+        event.preventDefault();
+        submit.disabled = true;
+        const fields = Object.fromEntries(new FormData(form));
+        fields.isDefault = form.elements.isDefault.checked;
+        try {
+            await api(addressesPath + (row.id ? '/' + row.id : ''),row.id ? 'PUT' : 'POST',fields);
+            dialog.close();
+            await addresses();
+            announce('Đã lưu địa chỉ.');
+        } catch (e) {
+            if (dialog.open) error.textContent = e.message;
+            else fail(e);
+        } finally { submit.disabled = false; }
+    };
+    dialog.showModal();
+}
+
+async function addresses() {
+    const rows = await api(addressesPath);
+    heading('Địa chỉ của tôi','Quản lý thông tin nhận hàng để thanh toán nhanh chóng hơn.','+ Thêm địa chỉ mới',() => editAddress());
+    content.innerHTML = rows.map(a => `<article class="ac-card ac-pad ac-stack">
+        <div class="ac-row"><h2>${escape(a.receiverName)} <span>· ${escape(a.receiverPhone)}</span></h2>
+            ${a.isDefault ? '<span class="ac-badge">Mặc định</span>' : ''}</div>
+        <p>${escape(fullAddress(a))}</p>
+        <div class="ac-tools"><button data-update>Cập nhật</button><button data-delete class="ac-danger">Xóa</button>
+            ${a.isDefault ? '' : '<button data-primary>Thiết lập mặc định</button>'}</div>
+    </article>`).join('') || empty('Chưa có địa chỉ nhận hàng');
+    rows.forEach((row,index) => {
+        const card = content.children[index];
+        const endpoint = addressesPath + '/' + row.id;
+        handle(card.querySelector('[data-update]'),() => editAddress(row));
+        handle(card.querySelector('[data-delete]'),async () => {
+            if (!window.confirm('Xóa địa chỉ của ' + row.receiverName + '?')) return;
+            await api(endpoint,'DELETE');
+            await addresses();
+            announce('Đã xóa địa chỉ.');
+        });
+        if (!row.isDefault) handle(card.querySelector('[data-primary]'),async () => {
+            const {id,...fields} = row;
+            await api(endpoint,'PUT',{...fields,isDefault:true});
+            await addresses();
+        });
+    });
+}
+
+function parcelCard(parcel) {
+    return `<section class="ac-stack">
+        <div class="ac-row"><strong>${escape(parcel.shopName)} · ${escape(parcel.shopOrderCode)}</strong>
+            <span class="ac-badge">${escape(statusNames[parcel.status] || parcel.status)}</span></div>
+        ${parcel.carrier ? `<p>Đơn vị vận chuyển · ${escape(parcel.carrier)} · ${escape(parcel.trackingNumber)}</p>` : ''}
+        ${parcel.items.map(item => `<div class="ac-item">
+            ${image(item.imageUrl)}
+            <div><strong>${escape(item.productName)}</strong><p>${escape(item.variantName || item.sku)} · SL ${item.quantity}</p></div>
+            <strong class="ac-price">${currency(item.totalPrice)}</strong>
+        </div>`).join('')}
+    </section>`;
+}
+
+async function orders() {
+    heading('Đơn hàng của tôi','Theo dõi, kiểm tra trạng thái và quản lý các đơn hàng đã đặt.');
+    const q = params.get('q') || '';
+    const status = params.get('status') || '';
+    const filter = new URLSearchParams({page,q});
+    if (status) filter.set('status',status);
+    const rows = await api(customer + '/orders?' + filter);
+    const cards = rows.items.map(order => `<article class="ac-card ac-pad ac-stack">
+        <div class="ac-row"><strong>Mã đơn · ${escape(order.orderCode)}</strong><span>${date(order.createdAt)}</span></div>
+        ${order.shops.map(parcelCard).join('')}
+        <div class="ac-row ac-border"><strong>Tổng tiền · <span class="ac-price">${currency(order.totalAmount)}</span></strong>
+            <a href="/account/orders/${order.id}" class="ac-btn ac-gold">Xem chi tiết</a></div>
+    </article>`).join('');
+    content.innerHTML = `<div class="ac-card ac-pad ac-stack">
+        ${tabs({'':'Tất cả',...statusNames},'status',status)}
+        <form class="ac-tools" method="get">
+            <input name="q" value="${escape(q)}" maxlength="255" type="search" aria-label="Tìm đơn hàng" placeholder="Tìm theo mã đơn hoặc tên sản phẩm">
+            <input type="hidden" name="status" value="${escape(status)}">
+            <button>Tìm kiếm</button>
+        </form>
+    </div>${cards || empty(q || status ? 'Không tìm thấy đơn hàng phù hợp' : 'Bạn chưa có đơn hàng nào',true)}${pager(rows.totalPages)}`;
+}
+
+async function detail() {
+    heading('Chi tiết đơn hàng','');
+    const order = await api(customer + '/orders/' + path.split('/').at(-1));
+    const {delivery,paymentStatus,paymentMethod} = order;
+    heading('Chi tiết đơn hàng #' + order.orderCode, 'Đặt ngày ' + date(order.createdAt));
+    content.innerHTML = `<a href="/account/orders">← Quay lại đơn hàng</a>
+        <div class="ac-two">
+            <div class="ac-card ac-pad ac-stack"><h2>Địa chỉ nhận hàng</h2>
+                <strong>${escape(delivery.receiverName)} · ${escape(delivery.receiverPhone)}</strong>
+                <p>${escape(fullAddress(delivery))}</p>
+            </div>
+            <div class="ac-card ac-pad ac-stack"><h2>Thanh toán</h2>
+                <strong>${paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng' : escape(paymentMethod)}</strong>
+                <p>${escape(paymentNames[paymentStatus] || paymentStatus)}</p>
+            </div>
+        </div>
+        ${order.shops.map(s => `<div class="ac-card ac-pad">${parcelCard(s)}</div>`).join('')}
+        <div class="ac-card ac-pad ac-stack">
+            <div class="ac-row">Tạm tính <strong>${currency(order.subtotal)}</strong></div>
+            <div class="ac-row">Phí vận chuyển <strong>${currency(order.shippingFee)}</strong></div>
+            <div class="ac-row">Giảm giá <strong>− ${currency(order.discountAmount)}</strong></div>
+            <div class="ac-row ac-border"><b>Tổng thanh toán</b><strong class="ac-price">${currency(order.totalAmount)}</strong></div>
+        </div>`;
+}
+
+async function notifications() {
+    const endpoint = customer + '/notifications';
+    const unread = params.get('unread') === 'true';
+    const rows = await api(endpoint + '?' + new URLSearchParams({page,unread}));
+    count('unread',rows.unread);
+    heading('Thông báo của tôi','Cập nhật đơn hàng, khuyến mãi và tin tức hệ thống.',
+        rows.unread ? 'Đánh dấu tất cả đã đọc' : '', async () => {
+            await api(endpoint + '/read-all','PUT');
+            await notifications();
+        });
+    const cards = rows.items.map(n => `<article class="ac-pad ac-card ac-stack ${n.isRead ? '' : 'ac-unread'}">
+        <div class="ac-row"><h2>${escape(n.title)}</h2><span>${date(n.createdAt)}</span></div>
+        <p>${escape(n.content)}</p>
+        <div class="ac-tools">
+            ${/^\/(?:products(?:\/[0-9]+)?|promotions|account\/orders(?:\/[0-9]+)?)$/.test(n.targetUrl)
+                ? `<a class="ac-btn" href="${escape(n.targetUrl)}">Xem chi tiết</a>` : ''}
+            ${n.isRead ? '' : `<button data-notice="${n.id}">Đánh dấu đã đọc</button>`}
+        </div>
+    </article>`).join('');
+    content.innerHTML = `<div class="ac-card ac-pad">${tabs({'':'Tất cả','true':'Chưa đọc'},'unread',unread ? 'true' : '')}</div>
+        ${cards || empty('Không có thông báo' + (unread ? ' chưa đọc' : ''))}${pager(rows.totalPages)}`;
+    content.querySelectorAll('[data-notice]').forEach(btn => handle(btn,async () => {
+        await api(endpoint + '/' + btn.dataset.notice + '/read','PUT');
+        await notifications();
+    }));
+}
+
+function wishlist() {
+    const rows = favorites();
+    const detailUrl = item => '/products/' + item.id + (item.variantId ? '?variant=' + item.variantId : '');
+    count('wish-count',rows.length);
+    heading('Sản phẩm yêu thích (' + rows.length + ')','Danh sách sản phẩm đã lưu trên trình duyệt này.');
+    if (!rows.length) {
+        content.innerHTML = empty('Bạn chưa lưu sản phẩm nào',true);
+        return;
+    }
+    const list = document.createElement('div');
+    list.className = 'ac-wishlist';
+    content.replaceChildren(list);
+    rows.forEach(item => {
+        const card = byId('favorite-card').content.firstElementChild.cloneNode(true);
+        card.querySelectorAll('a').forEach(link => link.href = detailUrl(item));
+        card.querySelector('.ac-product').insertAdjacentHTML('afterbegin', image(item.imageUrl));
+        card.querySelector('h2').textContent = item.name;
+        card.querySelector('p').textContent = item.shopName;
+        card.querySelector('.ac-price').textContent = currency(item.price);
+        card.querySelector('.ac-remove').setAttribute('aria-label', 'Bỏ yêu thích ' + item.name);
+        list.append(card);
+        handle(card.querySelector('.ac-remove'),() => { toggleFavorite(item); wishlist(); });
+        handle(card.querySelector('.ac-gold'),async () => {
+            const product = await api('/catalog/products/' + Number(item.id));
+            const variant = product.variants.find(v => v.id === item.variantId);
+            if (!variant) throw new Error('Hãy mở chi tiết để chọn lại biến thể.');
+            addToCart(product,variant,1);
+            announce('Đã thêm sản phẩm vào giỏ hàng.');
+        });
+    });
+}
+
+async function start() {
+    message('');
+    if (!token && path !== '/account/wishlist') return login();
+    let user;
+    if (token) {
+        user = await api('/account');
+        sessionStorage.setItem('ute-user-id',String(user.id));
+        identity(user);
+        if (!user.roles.includes('CUSTOMER') && path !== '/account' && path !== '/account/wishlist') {
+            return heading('Chức năng dành cho khách hàng', 'Tài khoản hiện tại chưa có quyền khách hàng.',
+                'Về hồ sơ', () => location.assign('/account'));
+        }
+        if (user.roles.includes('CUSTOMER') && path !== '/account/notifications') {
+            api('/customer/notifications?unread=true').then(data => count('unread',data.unread)).catch(() => {});
+        }
+    }
+    count('wish-count',favorites().length);
+    switch (path) {
+        case '/account': return profile(user);
+        case '/account/addresses': return addresses();
+        case '/account/orders': return orders();
+        case '/account/notifications': return notifications();
+        case '/account/wishlist': return wishlist();
+        default: return detail();
+    }
+}
+
+start().catch(fail);

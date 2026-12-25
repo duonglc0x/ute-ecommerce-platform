@@ -1,13 +1,9 @@
 const byId = id => document.getElementById(id);
 const productId = location.pathname.match(/^\/products\/(\d+)\/?$/)?.[1];
 const params = new URLSearchParams(location.search);
-const currency = new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND', maximumFractionDigits: 2 });
-
-function element(tag, text) {
-    const node = document.createElement(tag);
-    node.textContent = text;
-    return node;
-}
+import {element, getJson, photo, showPrices, showAvailability, productCard, favoriteControl} from './cards.js';
+import {addToCart} from './basket.js';
+import {announce} from './site.js';
 
 function link(text, url) {
     const anchor = element('a', text);
@@ -21,46 +17,6 @@ function listUrl(query) {
         if (!search.get(key)) search.delete(key);
     }
     return search.size ? '/products?' + search : '/products';
-}
-
-async function getJson(url) {
-    const response = await fetch(url);
-    if (!response.ok) throw new Error(response.status);
-    return response.json();
-}
-
-function photo(frame, url, alt = '') {
-    const fallback = () => frame.replaceChildren(byId('placeholder').content.cloneNode(true));
-    if (!/^https:\/\//i.test(url)) return fallback();
-    const image = new Image();
-    image.alt = alt;
-    image.loading = alt ? 'eager' : 'lazy';
-    image.referrerPolicy = 'no-referrer';
-    image.onerror = () => { if (frame.contains(image)) fallback(); };
-    image.src = url;
-    frame.replaceChildren(image);
-}
-
-function showPrices(container, { price, originalPrice, variantCount }) {
-    const prefix = variantCount > 1 ? 'Từ ' : '';
-    container.replaceChildren(element('strong', prefix + currency.format(price)));
-    if (originalPrice > price) container.append(element('del', currency.format(originalPrice)));
-}
-
-function showAvailability(container, quantity, exact = false) {
-    container.textContent = quantity > 0 ? (exact ? `Còn ${quantity} sản phẩm` : 'Còn hàng') : 'Hết hàng';
-    container.classList.toggle('sold-out', quantity <= 0);
-}
-
-function productCard(item) {
-    const card = byId('card').content.cloneNode(true);
-    card.querySelector('a').href = '/products/' + item.id;
-    photo(card.querySelector('.photo'), item.imageUrl);
-    card.querySelector('h3').textContent = item.name;
-    card.querySelector('.shop').textContent = item.shopName;
-    showPrices(card.querySelector('.prices'), item);
-    showAvailability(card.querySelector('.availability'), item.availableQuantity);
-    return card;
 }
 
 function categoryPath(category, categories) {
@@ -214,6 +170,7 @@ function renderDetail(product, categories, brands, attributes) {
     }
     byId('name').textContent = product.name;
     byId('shop').textContent = product.shopName;
+    byId('shop').href = listUrl({q:product.shopName});
     if (product.shortDescription) {
         byId('summary').textContent = product.shortDescription;
         byId('summary').hidden = false;
@@ -236,7 +193,28 @@ function renderDetail(product, categories, brands, attributes) {
         for (const value of attribute.values) values.set(value.id, { name: attribute.name, value: value.value });
     }
     const variants = byId('variants');
-    const selected = product.variants.find(item => item.availableQuantity > 0) || product.variants[0];
+    const selected = product.variants.find(item => item.id === Number(params.get('variant')))
+        || product.variants.find(item => item.availableQuantity > 0) || product.variants[0];
+    let current = selected;
+    const quantity = byId('quantity');
+    const message = byId('order-message');
+    favoriteControl(byId('save-item'), () => ({
+        id:product.id, name:product.name, shopName:product.shopName, variantId:current.id,
+        price:current.price, imageUrl:current.imageUrl || product.images[0]?.imageUrl
+    }));
+    byId('less').onclick = () => quantity.stepDown();
+    byId('more').onclick = () => quantity.stepUp();
+    function purchase(immediate) {
+        if (!quantity.reportValidity()) return;
+        try {
+            addToCart(product,current,quantity.valueAsNumber);
+            message.textContent = '';
+            if (immediate) location.assign('/checkout');
+            else announce('Đã thêm vào giỏ hàng.');
+        } catch (error) { message.textContent = error.message; }
+    }
+    byId('add').onclick = () => purchase(false);
+    byId('buy').onclick = () => purchase(true);
     for (const variant of product.variants) {
         const attrs = variant.attributeValueIds.map(id => values.get(id)).filter(Boolean);
         const label = variant.name || attrs.map(item => item.value).join(' / ') || variant.sku;
@@ -245,6 +223,12 @@ function renderDetail(product, categories, brands, attributes) {
             button.append(' · ' + variant.sku);
         }
         const choose = () => {
+            current = variant;
+            message.textContent = '';
+            quantity.value = variant.availableQuantity ? 1 : 0;
+            quantity.max = variant.availableQuantity;
+            for (const id of ['add','buy','quantity','more','less']) byId(id).disabled = !variant.availableQuantity;
+            history.replaceState(null,'','/products/' + product.id + '?variant=' + variant.id);
             for (const option of variants.children) option.setAttribute('aria-pressed', option === button);
             showPrices(byId('price'), variant);
             const summary = attrs.map(item => item.name + ' ' + item.value);

@@ -1,4 +1,5 @@
-import {byId, esc, money, number, icon, image, field, area, choices, select,
+import {icon, consoleLinks} from './portal.js';
+import {byId, esc, money, number, image, field, area, choices, select,
     titleFields, autoSlug, modal, button} from './manage-ui.js';
 import {editProduct, reviewProduct} from './product-editor.js';
 
@@ -26,6 +27,7 @@ function signOut(message = '') {
     ++revision;
     token = null;
     sessionStorage.removeItem('ute-access');
+    sessionStorage.removeItem('ute-user-id');
     byId('editor').close();
     byId('workspace').hidden = true;
     byId('welcome').hidden = false;
@@ -55,11 +57,20 @@ async function api(path, method = 'GET', body) {
 async function enter() {
     const account = await api('/account');
     const sections = Object.keys(screens).filter(key => account.roles.includes(screens[key][3]));
-    if (!sections.length) return signOut('Tài khoản chưa có quyền quản lý. Bạn có thể xem sản phẩm trên sàn.');
+    sessionStorage.setItem('ute-user-id',String(account.id));
+    if (!sections.length) return location.replace('/account');
+    byId('store').innerHTML = icon('store');
+    byId('portal').textContent = account.roles.includes('ADMIN') ? 'Admin Portal' : 'Kênh người bán';
     byId('person').textContent = account.fullName;
     byId('avatar').textContent = account.fullName.trim().split(/\s+/).at(-1)[0]?.toUpperCase() || 'U';
     byId('roles').textContent = [account.roles.includes('SELLER') && 'Người bán', account.roles.includes('ADMIN') && 'Quản trị viên'].filter(Boolean).join(' · ');
-    byId('menu').innerHTML = sections.map(key => `<button data-tab="${key}">${icon(key)}${screens[key][0]}</button>`).join('');
+    byId('menu').innerHTML = consoleLinks(account.roles).map(([key,label,url]) => sections.includes(key)
+        ? `<button data-tab="${key}">${icon(key)}${label}</button>`
+        : `<a href="${url}">${icon(key)}${label}</a>`).join('');
+    window.onhashchange = () => {
+        const key = location.hash.slice(1);
+        if (token && sections.includes(key) && key !== current) openScreen(key);
+    };
     byId('welcome').hidden = true;
     byId('workspace').hidden = false;
     openScreen(sections.includes(location.hash.slice(1)) ? location.hash.slice(1) : sections[0]);
@@ -107,8 +118,11 @@ function openScreen(key) {
     page = 0;
     history.replaceState(null,'','#' + key);
     for (const button of byId('menu').children) {
-        if (button.dataset.tab === key) button.setAttribute('aria-current','page');
-        else button.removeAttribute('aria-current');
+        if (button.dataset.tab === key) {
+            button.setAttribute('aria-current','page');
+            const menu = byId('menu');
+            menu.scrollLeft = button.offsetLeft - menu.offsetLeft - (menu.clientWidth - button.offsetWidth) / 2;
+        } else button.removeAttribute('aria-current');
     }
     const [name,sub,add] = screens[key];
     byId('title').textContent = byId('trail').textContent = name;
@@ -170,12 +184,30 @@ function pager(total, pages, index) {
         ${index + 1 < pages ? button('next','Sau') : ''}</div></div>`;
 }
 
+function renderMetrics(key, rows) {
+    const stats = [];
+    if (key === 'categories' || key === 'brands') {
+        const all = data[key];
+        const active = all.filter(r => r.status === 'ACTIVE').length;
+        stats.push([key === 'categories' ? 'Tổng danh mục' : 'Tổng thương hiệu', all.length],
+            ['Hoạt động',active], ['Tạm ẩn', all.length - active]);
+        if (key === 'categories') stats.push(['Danh mục gốc',all.filter(r => !r.parentId).length]);
+    } else if (key === 'inventory') {
+        stats.push(['Số SKU',rows.length], ['Có thể bán',rows.reduce((sum,r) => sum + r.availableQuantity,0)],
+            ['Còn 1–14 sản phẩm',rows.filter(r => r.availableQuantity > 0 && r.availableQuantity < 15).length],
+            ['Hết hàng',rows.filter(r => r.availableQuantity === 0).length]);
+    }
+    byId('metrics').innerHTML = (key === 'inventory' ? '<span>Thống kê trên trang này</span>' : '') +
+        stats.map(([label,value]) => `<div>${label}<strong>${value.toLocaleString('vi-VN')}</strong></div>`).join('');
+}
+
 async function load(message = '') {
     const request = ++revision;
     const key = current;
     const query = new URLSearchParams({q:filters.elements.q.value.trim(),page});
     const status = filters.elements.status.value;
     if (status) query.set(key === 'review' ? 'approvalStatus' : 'status',status);
+    byId('metrics').replaceChildren();
     results.setAttribute('aria-busy','true');
     byId('new-item').disabled = true;
     notice(message);
@@ -195,6 +227,7 @@ async function load(message = '') {
         if (page && !list.items.length) { page--; return load(message); }
         byId('new-item').disabled = false;
         records = list.items;
+        renderMetrics(key, records);
         if (!records.length) {
             results.innerHTML = `<div class="sheet empty">${icon(key)}<h3>Chưa có kết quả</h3>
                 <p>${query.get('q') || status ? 'Hãy thử từ khóa hoặc trạng thái khác.' : screens[key][2] ? 'Chọn “' + screens[key][2] + '” để bắt đầu.' : 'Dữ liệu mới sẽ xuất hiện tại đây.'}</p></div>`;

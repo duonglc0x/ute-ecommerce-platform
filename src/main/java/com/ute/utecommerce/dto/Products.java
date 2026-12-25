@@ -37,7 +37,7 @@ public final class Products {
 
     public record Item(Long id, String name, Long categoryId, Long brandId, String shopName, String imageUrl,
                        BigDecimal price, BigDecimal originalPrice, long availableQuantity,
-                       ProductStatus status, ApprovalStatus approvalStatus, int variantCount) {}
+                       ProductStatus status, ApprovalStatus approvalStatus, int variantCount, Long variantId) {}
 
     public record Detail(Long id, String name, String slug, String shopName, Long categoryId, Long brandId,
                          String shortDescription, String description, ProductStatus status,

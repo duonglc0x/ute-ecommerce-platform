@@ -1,17 +1,77 @@
 package com.ute.utecommerce.controller;
 
 import org.springframework.stereotype.Controller;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
 public class CatalogPages {
-    @GetMapping({"/", "/products", "/products/{id:[0-9]+}"})
+    @GetMapping("/")
+    String home() {
+        return "home";
+    }
+
+    @GetMapping({"/products", "/products/{id:[0-9]+}"})
     String products() {
         return "catalog";
     }
 
+    @GetMapping({"/login", "/register", "/forgot-password", "/reset-password", "/verify"})
+    String auth() {
+        return "auth";
+    }
+
+    @GetMapping({"/account", "/account/addresses", "/account/orders", "/account/orders/{id:[0-9]+}",
+            "/account/notifications"})
+    String account() {
+        return "account";
+    }
+
+    @GetMapping("/account/wishlist")
+    String favorites() {
+        return "favorites";
+    }
+
+    @GetMapping({"/admin", "/admin/orders", "/admin/orders/{id:[0-9]+}", "/admin/users",
+            "/admin/promotions", "/admin/chat", "/admin/reviews", "/admin/reports"})
+    String admin() {
+        return "admin/dashboard";
+    }
+
+    @GetMapping("/cart")
+    String cart() {
+        return "cart";
+    }
+
+    @GetMapping("/checkout")
+    String checkout() {
+        return "checkout";
+    }
+
+    @GetMapping("/order-success")
+    String orderSuccess() {
+        return "order-success";
+    }
+
+    @GetMapping("/about")
+    String about() {
+        return "about";
+    }
+
+    @GetMapping("/contact")
+    String contact(@Value("${SUPPORT_EMAIL:}") String address, Model model) {
+        model.addAttribute("supportEmail", address.strip());
+        return "contact";
+    }
+
+    @GetMapping("/promotions")
+    String promotions() {
+        return "promotions";
+    }
+
     @GetMapping("/manage")
     String manage() {
-        return "manage";
+        return "admin/manage";
     }
 }

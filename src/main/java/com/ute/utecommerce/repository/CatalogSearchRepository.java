@@ -21,7 +21,9 @@ public interface CatalogSearchRepository extends Repository<ProductVariant, Long
               and (:minPrice is null or v.price >= :minPrice)
               and (:maxPrice is null or v.price <= :maxPrice)
               and (:inStock = false or v.stockQuantity > v.reservedQuantity)
+              and (:discounted = false or v.originalPrice > v.price)
               and (locate(lower(:q), lower(p.name)) > 0 or locate(lower(:q), lower(b.name)) > 0
+                   or locate(lower(:q), lower(s.name)) > 0
                    or locate(lower(:q), lower(v.sku)) > 0)
             """;
 
@@ -31,7 +33,12 @@ public interface CatalogSearchRepository extends Repository<ProductVariant, Long
                      case when :sort = 'priceDesc' then min(v.price) end desc, p.id desc
             """, countQuery = "select count(distinct p.id) " + VISIBLE + FILTERS)
     Page<Long> search(String q, Set<Long> categoryIds, Long brandId, BigDecimal minPrice,
-                      BigDecimal maxPrice, boolean inStock, String sort, Pageable page);
+                      BigDecimal maxPrice, boolean inStock, boolean discounted, String sort, Pageable page);
+
+    @Query("select v " + VISIBLE + FILTERS + " and p.id in :ids order by v.price, v.id")
+    List<ProductVariant> matchingVariants(List<Long> ids, String q, Set<Long> categoryIds,
+                                          Long brandId, BigDecimal minPrice, BigDecimal maxPrice, boolean inStock,
+                                          boolean discounted);
 
     @Query("select count(v) " + VISIBLE + " and p.id = :id")
     long visibleVariantCount(Long id, Set<Long> categoryIds);

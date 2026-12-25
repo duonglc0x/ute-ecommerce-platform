@@ -30,17 +30,19 @@ public class ProductQueryService {
     private final SellerAccess sellers;
 
     public Results<Item> catalog(String q, Long categoryId, Long brandId, BigDecimal min, BigDecimal max,
-                                 boolean inStock, String sort, int page) {
+                                 boolean inStock, boolean discounted, String sort, int page) {
         if (min != null && max != null && min.compareTo(max) > 0) {
             throw new ResponseStatusException(BAD_REQUEST, "Khoảng giá không hợp lệ.");
         }
         var categories = taxonomy.activeCategoryIds(categoryId);
         if (categories.isEmpty()) return new Results<>(List.of(), 0, 0);
-        var ids = search.search(q.strip(), categories, brandId, min, max, inStock, sort, PageRequest.of(page, 12));
+        var ids = search.search(q.strip(), categories, brandId, min, max, inStock, discounted, sort, PageRequest.of(page, 12));
+        if (ids.isEmpty()) return new Results<>(List.of(), ids.getTotalPages(), ids.getTotalElements());
         var byId = products.findByIdIn(ids.getContent()).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
-        var ordered = ids.stream().map(byId::get).toList();
-        return new Results<>(items(ordered, true, min, max, inStock), ids.getTotalPages(), ids.getTotalElements());
+        var ordered = ids.stream().map(byId::get).filter(Objects::nonNull).toList();
+        var matches = search.matchingVariants(ids.getContent(), q.strip(), categories, brandId, min, max, inStock, discounted);
+        return new Results<>(items(ordered, matches, true), ids.getTotalPages(), ids.getTotalElements());
     }
 
     public Results<Item> seller(Long actor, String q, ProductStatus status, int page) {
@@ -53,31 +55,28 @@ public class ProductQueryService {
 
     private Results<Item> manage(Long shopId, ProductStatus status, ApprovalStatus approval, String q, int page) {
         var result = products.manage(shopId, status, approval, q.strip(), PageRequest.of(page, 12));
-        return new Results<>(items(result.getContent(), false, null, null, false),
+        var skus = search.findByProduct_IdInOrderByPriceAscIdAsc(result.stream().map(Product::getId).toList());
+        return new Results<>(items(result.getContent(), skus, false),
                 result.getTotalPages(), result.getTotalElements());
     }
 
     // Load all cards in batches, including products without an image.
-    private List<Item> items(List<Product> rows, boolean published, BigDecimal min, BigDecimal max, boolean inStock) {
+    private List<Item> items(List<Product> rows, List<ProductVariant> skus, boolean published) {
         if (rows.isEmpty()) return List.of();
         var ids = rows.stream().map(Product::getId).toList();
         var photos = new HashMap<Long, String>();
         images.findByProduct_IdInOrderByIsPrimaryDescSortOrderAscIdAsc(ids)
                 .forEach(i -> photos.putIfAbsent(i.getProduct().getId(), i.getImageUrl()));
-        var grouped = search.findByProduct_IdInOrderByPriceAscIdAsc(ids).stream()
-                .filter(v -> !published || v.getStatus().equals("ACTIVE"))
-                .filter(v -> min == null || v.getPrice().compareTo(min) >= 0)
-                .filter(v -> max == null || v.getPrice().compareTo(max) <= 0)
-                .filter(v -> !inStock || available(v) > 0)
+        var grouped = skus.stream()
                 .collect(Collectors.groupingBy(v -> v.getProduct().getId()));
-        return rows.stream().map(p -> {
+        return rows.stream().filter(p -> !published || grouped.containsKey(p.getId())).map(p -> {
             var options = grouped.getOrDefault(p.getId(), List.of());
             var first = options.isEmpty() ? null : options.getFirst();
             return new Item(p.getId(), p.getName(), p.getCategory().getId(), brandId(p), p.getShop().getName(),
                     photos.getOrDefault(p.getId(), first == null ? null : first.getImageUrl()),
                     first == null ? null : first.getPrice(), first == null ? null : first.getOriginalPrice(),
                     options.stream().mapToLong(ProductQueryService::available).sum(),
-                    p.getStatus(), p.getApprovalStatus(), options.size());
+                    p.getStatus(), p.getApprovalStatus(), options.size(), first == null ? null : first.getId());
         }).toList();
     }
 

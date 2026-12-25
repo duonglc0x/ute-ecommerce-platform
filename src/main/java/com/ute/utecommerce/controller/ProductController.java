@@ -27,9 +27,10 @@ public class ProductController {
                           @RequestParam(required=false) @PositiveOrZero BigDecimal minPrice,
                           @RequestParam(required=false) @PositiveOrZero BigDecimal maxPrice,
                           @RequestParam(defaultValue="false") boolean inStock,
+                          @RequestParam(defaultValue="false") boolean discounted,
                           @RequestParam(defaultValue="newest") @Pattern(regexp="newest|priceAsc|priceDesc") String sort,
                           @RequestParam(defaultValue="0") @Min(0) @Max(1000000) int page) {
-        return queries.catalog(q, categoryId, brandId, minPrice, maxPrice, inStock, sort, page);
+        return queries.catalog(q, categoryId, brandId, minPrice, maxPrice, inStock, discounted, sort, page);
     }
 
     @GetMapping("/catalog/products/{id}")

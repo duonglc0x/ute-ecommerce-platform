@@ -151,6 +151,22 @@ class ProductApiTests {
     }
 
     @Test
+    void promotionsReturnOnlyMatchingSkusFromVisibleShops() throws Exception {
+        var body = edit(null, sku(null, "BLUE", blue, 200000, 5), sku(null, "BLACK", black, 150000, 7));
+        var created = detail(mvc.perform(post(SELLER).with(seller)
+                .contentType("application/json").content(json.writeValueAsBytes(body))));
+        detail(approve(created.id(), created.updatedAt(), admin));
+        mvc.perform(get(CATALOG).param("brandId", brand.toString()).param("q", "OWNER").param("discounted", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].variantCount").value(1))
+                .andExpect(jsonPath("$.items[0].price").value(150000))
+                .andExpect(jsonPath("$.items[0].availableQuantity").value(7))
+                .andExpect(jsonPath("$.items[0].variantId").isNumber());
+        mvc.perform(get(CATALOG).param("q", "BLUE-" + key).param("discounted", "true"))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(0));
+    }
+
+    @Test
     void approvalAndCatalogVisibility() throws Exception {
         Detail created = create();
         assertThat(created.status()).isEqualTo(ProductStatus.ACTIVE);
@@ -171,6 +187,10 @@ class ProductApiTests {
         mvc.perform(get(CATALOG).param("q", key).param("minPrice", "120000"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].price").value(150000))
                 .andExpect(jsonPath("$.items[0].availableQuantity").value(7));
+        mvc.perform(get(CATALOG).param("q", "black-" + key))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].price").value(150000))
+                .andExpect(jsonPath("$.items[0].variantId").value(created.variants().getLast().id()))
+                .andExpect(jsonPath("$.items[0].availableQuantity").value(7));
         Detail visible = detail(mvc.perform(get(CATALOG + "/" + created.id())));
         assertThat(visible.images()).containsExactly(new Photo(PHOTO), new Photo("https://example.org/back.jpg"));
         assertThat(visible.specifications()).containsExactly(new Spec("Công suất", "10 W"));
@@ -182,6 +202,42 @@ class ProductApiTests {
             em.find(Brand.class, brand).setStatus("INACTIVE");
         });
         assertHidden(created.id());
+    }
+
+    @Test
+    void publicPagesAndProtectedManagement() throws Exception {
+        mvc.perform(get("/manage")).andExpect(status().isOk()).andExpect(view().name("admin/manage"));
+        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("home"));
+        for (var url : List.of("/products", "/products/12")) {
+            mvc.perform(get(url)).andExpect(status().isOk()).andExpect(view().name("catalog"));
+        }
+        mvc.perform(get("/api/catalog/options")).andExpect(status().isOk());
+        mvc.perform(get(CATALOG).param("minPrice","2").param("maxPrice","1")).andExpect(status().isBadRequest());
+        mvc.perform(get(CATALOG).param("sort","unknown")).andExpect(status().isBadRequest());
+        mvc.perform(get(SELLER)).andExpect(status().isUnauthorized());
+        mvc.perform(get(ADMIN).with(seller)).andExpect(status().isForbidden());
+        mvc.perform(get(SELLER).with(admin)).andExpect(status().isForbidden());
+    }
+
+    @Test
+    void rejectionRequiresReasonAndResubmission() throws Exception {
+        Detail saved = create();
+        String path = ADMIN + "/" + saved.id() + "/approval";
+        for (String reason : List.of("  ", "Thiếu thông tin")) {
+            var request = new Decision(ApprovalStatus.REJECTED, reason, saved.updatedAt());
+            mvc.perform(put(path).with(admin).contentType("application/json").content(json.writeValueAsBytes(request)))
+                    .andExpect(reason.isBlank() ? status().isBadRequest() : status().isOk());
+        }
+        assertHidden(saved.id());
+        Detail rejected = detail(mvc.perform(get(SELLER + "/" + saved.id()).with(seller)));
+        assertThat(rejected.rejectionReason()).isEqualTo("Thiếu thông tin");
+        approve(saved.id(), rejected.updatedAt(), admin).andExpect(status().isConflict());
+        Edit changes = edit(rejected.updatedAt(), sku(saved.variants().getFirst().id(), "BLUE", blue, 90000, null),
+                sku(saved.variants().getLast().id(), "BLACK", black, 150000, null));
+        Detail resubmitted = detail(update(saved.id(), seller, changes));
+        assertThat(resubmitted.rejectionReason()).isNull();
+        approve(saved.id(), resubmitted.updatedAt(), admin).andExpect(status().isOk());
+        mvc.perform(get(CATALOG + "/" + saved.id())).andExpect(status().isOk());
     }
 
     @Test

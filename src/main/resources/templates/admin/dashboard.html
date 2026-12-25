@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản trị | UTECommerce</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" th:href="@{/css/be-vietnam-pro/font.css}" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/admin.css}" href="/css/admin.css">
+    <script type="module" th:src="@{/js/admin.js}" src="/js/admin.js"></script>
+</head>
+<body>
+<a href="#content" class="skip">Đến nội dung chính</a>
+<aside id="sidebar" aria-label="Điều hướng quản trị">
+    <a class="brand" href="/admin"><span id="store"></span><div>UTECommerce<small>Admin Portal</small></div></a>
+    <nav id="nav" aria-label="Chức năng"></nav>
+    <div class="sidebar-foot">
+        <a href="/products">Xem cửa hàng</a>
+        <button type="button" id="logout" hidden>Đăng xuất</button>
+    </div>
+</aside>
+<div id="shade" hidden></div>
+<header>
+    <button id="menu" type="button" aria-label="Mở menu" aria-expanded="false" aria-controls="sidebar"></button>
+    <strong>UTECommerce Admin</strong>
+    <form id="search" action="/admin/orders" role="search">
+        <button type="submit" aria-label="Tìm kiếm"></button>
+        <input name="q" type="search" maxlength="255" aria-label="Tìm kiếm đơn hàng" placeholder="Tìm đơn theo mã hoặc người nhận">
+    </form>
+    <a id="alerts" href="/account/notifications" aria-label="Thông báo"></a>
+    <a id="profile" href="/account" hidden><span id="avatar"></span><span><b id="name"></b><small>Quản trị viên</small></span></a>
+</header>
+<main id="content" tabindex="-1">
+    <div id="heading" class="between">
+        <div><h1 id="title">Quản trị</h1><p id="intro"></p></div>
+        <div id="actions" class="d-flex gap-2 flex-wrap"></div>
+    </div>
+    <p id="notice" role="status">Đang tải…</p>
+    <noscript>Vui lòng bật JavaScript để sử dụng trang quản trị.</noscript>
+    <div id="view"></div>
+</main>
+</body>
+</html>

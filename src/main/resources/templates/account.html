@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/account :: page('Tài khoản', ~{::tools})}">
+<body>
+<th:block th:fragment="tools">
+    <form id="ac-profile" class="ac-card ac-pad ac-stack" method="post" hidden>
+        <div class="ac-profile-fields">
+            <div class="ac-stack">
+                <label>Họ và tên<input name="fullName" maxlength="255" autocomplete="name" required></label>
+                <label>Email<input name="email" readonly></label>
+                <label>Số điện thoại<input type="tel" name="phone" pattern="[+]?[0-9]{8,19}" autocomplete="tel" placeholder="Nhập số điện thoại"></label>
+            </div>
+            <div class="ac-identity">
+                <span class="ac-avatar" aria-hidden="true"></span>
+                <strong>Email đã xác thực</strong>
+            </div>
+        </div>
+        <div><button class="ac-gold">Lưu thay đổi</button></div>
+    </form>
+    <form id="ac-password" class="ac-card ac-pad ac-stack" method="post" hidden>
+        <label>Mật khẩu hiện tại<input type="password" name="currentPassword" required autocomplete="current-password" maxlength="72"></label>
+        <label>Mật khẩu mới<input type="password" name="newPassword" required autocomplete="new-password" minlength="10" maxlength="72" placeholder="Tối thiểu 10 ký tự"></label>
+        <label>Xác nhận mật khẩu mới<input type="password" name="confirm" required autocomplete="new-password" minlength="10" maxlength="72"></label>
+        <div><button class="ac-gold">Cập nhật mật khẩu</button></div>
+    </form>
+    <dialog id="ac-dialog" aria-labelledby="ac-dialog-title">
+        <form method="post" id="ac-address-form" class="ac-pad ac-stack">
+            <h2 id="ac-dialog-title">Thêm địa chỉ mới</h2>
+            <label>Họ và tên người nhận<input name="receiverName" autocomplete="name" maxlength="255" required></label>
+            <label>Số điện thoại<input type="tel" name="receiverPhone" pattern="[+]?[0-9]{8,19}" autocomplete="tel" required></label>
+            <label>Tỉnh / Thành phố<input name="province" autocomplete="address-level1" maxlength="100" required></label>
+            <div class="ac-two">
+                <label>Quận / Huyện (nếu có)<input name="district" autocomplete="address-level2" maxlength="100"></label>
+                <label>Phường / Xã<input name="ward" autocomplete="address-level3" maxlength="100" required></label>
+            </div>
+            <label>Địa chỉ chi tiết<input name="addressDetail" autocomplete="street-address" maxlength="500" required></label>
+            <label class="ac-check"><input name="isDefault" type="checkbox">Đặt làm địa chỉ mặc định</label>
+            <p id="ac-address-error" role="alert"></p>
+            <div class="ac-row"><button type="button" id="ac-close">Hủy</button><button class="ac-gold">Lưu địa chỉ</button></div>
+        </form>
+    </dialog>
+</th:block>
+</body>
+</html>
