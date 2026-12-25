@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Sản phẩm | UTECommerce</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" th:href="@{/css/be-vietnam-pro/font.css}" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/catalog.css}" href="/css/catalog.css">
+    <link rel="stylesheet" href="/css/site.css">
+    <script type="module" th:src="@{/js/catalog.js}" src="/js/catalog.js"></script>
+</head>
+<body>
+<a class="skip" href="#content">Đến nội dung chính</a>
+<header th:replace="~{fragments/header :: header}"></header>
+<main id="content" tabindex="-1">
+    <div class="wrap" id="feedback" role="status">
+        <noscript>Vui lòng bật JavaScript để xem sản phẩm.</noscript>
+        <p id="message">Đang tải sản phẩm…</p>
+        <a href="/products" hidden>Xem tất cả sản phẩm</a>
+    </div>
+    <nav id="path" class="wrap" aria-label="Đường dẫn" hidden>
+        <a href="/products">Sản phẩm</a>
+    </nav>
+    <div id="catalog" hidden>
+        <section class="banner" aria-labelledby="title">
+            <div class="wrap">
+                <div>
+                    <h1 id="title"></h1>
+                    <p id="intro" hidden></p>
+                </div>
+                <nav id="chips" aria-label="Chọn danh mục"></nav>
+            </div>
+        </section>
+        <div class="wrap listing">
+            <aside>
+                <details class="panel" id="filters" open>
+                    <summary>
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M3 6h3m4 0h11M3 12h11m4 0h3M3 18h5m4 0h9"/>
+                            <circle cx="8" cy="6" r="2"/><circle cx="16" cy="12" r="2"/><circle cx="10" cy="18" r="2"/>
+                        </svg>
+                        Bộ lọc tìm kiếm
+                    </summary>
+                    <form id="filter-form">
+                        <label for="category">Danh mục</label>
+                        <select name="categoryId" id="category"><option value="">Tất cả danh mục</option></select>
+                        <fieldset>
+                            <legend>Khoảng giá (₫)</legend>
+                            <div class="d-flex align-items-center gap-2">
+                                <input aria-label="Giá từ" name="minPrice" type="number" min="0" max="9999999999999.99" step="0.01" inputmode="decimal" placeholder="Từ">
+                                <span aria-hidden="true">–</span>
+                                <input aria-label="Giá đến" name="maxPrice" type="number" min="0" max="9999999999999.99" step="0.01" inputmode="decimal" placeholder="Đến">
+                            </div>
+                        </fieldset>
+                        <label for="brand">Thương hiệu</label>
+                        <select name="brandId" id="brand"><option value="">Tất cả thương hiệu</option></select>
+                        <label class="stock-only"><input type="checkbox" name="inStock" value="true"> Chỉ xem còn hàng</label>
+                        <button class="gold w-100">Áp dụng</button>
+                        <a id="clear" href="/products">Đặt lại bộ lọc</a>
+                    </form>
+                </details>
+            </aside>
+            <section aria-labelledby="results">
+                <div class="panel toolbar d-flex align-items-center justify-content-between flex-wrap gap-2">
+                    <h2 id="results"></h2>
+                    <label class="d-flex align-items-center gap-2">Sắp xếp
+                        <select id="sort">
+                            <option value="newest">Mới nhất</option>
+                            <option value="priceAsc">Giá tăng dần</option>
+                            <option value="priceDesc">Giá giảm dần</option>
+                        </select>
+                    </label>
+                </div>
+                <div id="products"></div>
+                <div id="empty" class="panel" hidden>
+                    <h3>Chưa có sản phẩm</h3>
+                    <a href="/products" hidden>Xem tất cả sản phẩm</a>
+                </div>
+                <nav id="pages" aria-label="Phân trang"></nav>
+            </section>
+        </div>
+    </div>
+    <article id="detail" class="wrap" hidden>
+        <div class="panel showcase">
+            <div>
+                <div class="photo" id="main-photo"></div>
+                <div id="thumbnails"></div>
+            </div>
+            <div>
+                <a id="maker" hidden></a>
+                <h1 id="name"></h1>
+                <p class="multiline" id="summary" hidden></p>
+                <div class="prices" id="price" aria-live="polite"></div>
+                <fieldset>
+                    <legend>Phân loại</legend>
+                    <div id="variants" class="d-flex gap-2 flex-wrap"></div>
+                </fieldset>
+                <div id="selection" aria-live="polite">
+                    <div id="attributes"></div>
+                    <span id="sku"></span>
+                    <strong id="availability"></strong>
+                </div>
+                <div class="buy-row">
+                    <label for="quantity">Số lượng</label>
+                    <div class="qty-picker">
+                        <button aria-label="Giảm số lượng" id="less">−</button>
+                        <input id="quantity" type="number" value="1" min="1" required>
+                        <button aria-label="Tăng số lượng" id="more">+</button>
+                    </div>
+                </div>
+                <div class="buy-row">
+                    <button class="gold" id="add">Thêm vào giỏ hàng</button>
+                    <button id="buy">Mua ngay</button>
+                    <button id="save-item">Yêu thích</button>
+                </div>
+                <p role="status" id="order-message"></p>
+                <div class="seller d-flex gap-2 align-items-center">
+                    <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v11h16V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM9 21v-6h6v6"/></svg>
+                    <a id="shop"></a>
+                </div>
+            </div>
+        </div>
+        <section class="panel info" id="specs" hidden>
+            <h2>Thông số kỹ thuật</h2>
+            <dl></dl>
+        </section>
+        <section class="panel info" id="description" hidden>
+            <h2>Mô tả sản phẩm</h2>
+            <p class="multiline"></p>
+        </section>
+    </article>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+<th:block th:replace="~{fragments/cards :: templates}"></th:block>
+</body>
+</html>

@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"
+      th:replace="~{fragments/account :: page('Sản phẩm yêu thích', ~{::tools})}">
+<body>
+<th:block th:fragment="tools">
+    <template id="favorite-card">
+        <article class="ac-card ac-wish">
+            <a class="ac-product"><h2></h2></a>
+            <p></p>
+            <strong class="ac-price"></strong>
+            <button type="button" class="ac-remove">♥</button>
+            <div class="ac-tools">
+                <a class="ac-btn">Chi tiết</a>
+                <button type="button" class="ac-gold">Thêm giỏ</button>
+            </div>
+        </article>
+    </template>
+</th:block>
+</body>
+</html>

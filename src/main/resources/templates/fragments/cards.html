@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org"><body>
+<th:block th:fragment="templates">
+<template id="card">
+    <article class="panel product">
+        <a>
+            <div class="photo"></div>
+            <div class="card-info">
+                <span class="shop text-truncate"></span>
+                <h3></h3>
+                <div class="prices"></div>
+                <span class="availability"></span>
+            </div>
+        </a>
+        <button class="heart" type="button" aria-label="Yêu thích">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 21 3.5 12C-2 5.5 7 0 12 6c5-6 14-.5 8.5 6Z"/></svg>
+        </button>
+        <div class="card-buttons"><a class="action">Chi tiết</a><button type="button" class="gold quick-add">Thêm giỏ</button></div>
+    </article>
+</template>
+<template id="placeholder">
+    <svg aria-hidden="true" viewBox="0 0 24 24">
+        <path d="m12 2 9 5v10l-9 5-9-5V7Zm0 20V12M3 7l9 5 9-5M7.5 4.5l9 5v4"/>
+    </svg>
+</template>
+</th:block></body></html>

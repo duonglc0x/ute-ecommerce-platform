@@ -1,0 +1,331 @@
+.store-hero {
+  background:
+    linear-gradient(
+      90deg,
+      #101d34fa 4%,
+      #101d34db 31%,
+      #101d3475 51%,
+      #101d3400 76%
+    ),
+    #162441 url("/images/stitch-hero.png") 65% 52% / cover no-repeat;
+  display: grid;
+  align-items: center;
+  min-height: 400px;
+  padding: 52px 0;
+  color: white;
+}
+.store-hero.compact {
+  min-height: 330px;
+}
+main small {
+  font-weight: 700;
+  font-size: 0.76rem;
+  letter-spacing: 0.12em;
+  color: #91670b;
+}
+.store-hero small {
+  color: #edc147;
+}
+.store-hero h1 {
+  font-size: clamp(32px, 3.35vw, 50px);
+  line-height: 1.16;
+  letter-spacing: -0.035em;
+  margin: 12px 0 16px;
+}
+.store-hero p {
+  max-width: 590px;
+  color: #e2e8f0;
+  margin-bottom: 28px;
+}
+.store-hero a,
+.story a,
+.coupon button,
+#support-form button {
+  min-height: 46px;
+  padding: 12px 24px;
+  border-radius: 8px;
+  font-size: 0.92rem;
+}
+.benefits,
+.store-grid,
+#category-strip,
+#shop-list {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 20px;
+}
+.benefits {
+  margin: 32px auto;
+}
+.benefits a,
+#shop-list a,
+#category-strip a {
+  padding: 16px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 0.9rem;
+}
+.benefits a:hover,
+#category-strip a:hover,
+#shop-list a:hover {
+  border-color: #bc932b;
+}
+.benefits svg,
+#shop-list svg {
+  width: 44px;
+  height: 44px;
+  padding: 9px;
+  background: #faf8f3;
+  color: #946a0e;
+  border-radius: 8px;
+}
+.benefits span {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.77rem;
+  color: var(--muted);
+}
+.collection {
+  margin-block: 40px;
+}
+.collection-bar {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 36px 0 20px;
+}
+.collection h2,
+.story h2,
+.coupon h2 {
+  font-size: clamp(21px, 2vw, 28px);
+  letter-spacing: -0.025em;
+}
+.collection-bar a {
+  font-size: 0.9rem;
+  font-weight: 600;
+}
+#category-strip {
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 14px;
+}
+#category-strip a {
+  flex-direction: column;
+  justify-content: center;
+  min-height: 116px;
+  text-align: center;
+  font-weight: 600;
+}
+#category-strip :is(img, svg) {
+  width: 35px;
+  height: 35px;
+  object-fit: contain;
+  color: #926709;
+}
+#shop-list {
+  grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+}
+#shop-list a {
+  font-weight: 600;
+}
+#shop-list a::after {
+  content: "→";
+  margin-left: auto;
+}
+#loading {
+  padding: 24px;
+  border: 1px dashed #b6c0d2;
+  border-radius: 10px;
+  color: var(--muted);
+  text-align: center;
+}
+#loading:empty {
+  display: none;
+}
+.coupon {
+  margin-block: 40px;
+  background: #fffaf0;
+  border-radius: 12px;
+  border: 1px solid #e2c473;
+  display: flex;
+  align-items: center;
+  gap: 24px;
+  padding: 28px 36px;
+}
+.coupon h2 {
+  margin: 6px 0;
+}
+.coupon svg {
+  width: 48px;
+  height: 48px;
+  color: #956a0f;
+}
+.coupon p {
+  margin: 0;
+  font-size: 0.92rem;
+}
+.coupon button {
+  margin-left: auto;
+  flex-shrink: 0;
+}
+.story {
+  padding: 44px;
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 50px;
+  margin-bottom: 54px;
+}
+.story h2 {
+  margin-top: 14px;
+}
+.story p {
+  color: var(--muted);
+  line-height: 1.75;
+}
+.contact {
+  margin-block: 50px;
+}
+.contact-intro {
+  text-align: center;
+  margin-bottom: 32px;
+}
+.contact-intro p {
+  margin: 10px auto;
+  color: var(--muted);
+}
+.support {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 24px;
+}
+.support .panel {
+  padding: 28px;
+}
+.support aside {
+  background: var(--navy);
+  color: white;
+}
+.support aside h3 {
+  margin: 24px 0 8px;
+}
+.support aside p {
+  color: #dce2ef;
+}
+.support aside a {
+  color: #edc147;
+}
+#support-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+}
+#support-form h2,
+#support-form .full {
+  grid-column: 1/-1;
+}
+#support-form label {
+  display: grid;
+  gap: 6px;
+  font-size: 0.9rem;
+  font-weight: 600;
+  min-width: 0;
+}
+#support-form :is(input, textarea, select) {
+  color: var(--navy);
+  padding: 10px;
+  border: 1px solid #bfcbde;
+  border-radius: 8px;
+  font-weight: 400;
+  width: 100%;
+}
+#mail-status {
+  margin: 10px 0 0;
+}
+.faq {
+  margin: 40px auto;
+  max-width: 850px;
+}
+.faq details {
+  border-bottom: 1px solid #cad3df;
+}
+.faq summary {
+  padding-block: 18px;
+  font-weight: 600;
+}
+@media (max-width: 1000px) {
+  .benefits {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .store-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .store-hero p {
+    max-width: 53%;
+  }
+}
+@media (max-width: 760px) {
+  .store-hero {
+    background-position: 63% center;
+    background-image:
+      linear-gradient(95deg, #101d34f5, #101d3494 72%, #101d3420),
+      url("/images/stitch-hero.png");
+    min-height: 342px;
+    padding: 34px 0;
+  }
+  .store-hero h1 {
+    font-size: clamp(26px, 6.8vw, 34px);
+  }
+  .store-hero p {
+    max-width: 87%;
+    font-size: 0.9rem;
+  }
+  .store-grid,
+  #category-strip {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .benefits {
+    gap: 10px;
+    margin-block: 18px;
+  }
+  .benefits a {
+    padding: 12px;
+    gap: 7px;
+    font-size: 0.8rem;
+    flex-direction: column;
+    align-items: start;
+  }
+  .benefits svg {
+    width: 32px;
+    height: 32px;
+    padding: 5px;
+  }
+  .collection {
+    margin-block: 24px;
+  }
+  .collection-bar {
+    margin: 26px 0 14px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .coupon {
+    display: grid;
+    margin-block: 24px;
+    padding: 20px;
+    gap: 12px;
+  }
+  .coupon button {
+    margin: 0;
+  }
+  .support,
+  .story,
+  #support-form {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  .support .panel,
+  .story {
+    padding: 20px;
+  }
+}

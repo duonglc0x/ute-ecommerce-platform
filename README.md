@@ -1,0 +1,82 @@
+# UTECommerce
+
+## Giao diện UTECommerce
+
+Dự án chuyển 33 thiết kế trong [UTECommerce — Web UI/UX Design trên Stitch](https://stitch.withgoogle.com/projects/16128470828203302555) sang Thymeleaf, Bootstrap và JavaScript. Một số màn hình dùng chung mẫu HTML và thay đổi theo đường dẫn, tham số hoặc vai trò. Mở [trang chủ](http://localhost:8080/) sau khi chạy ứng dụng.
+
+| Khu vực | Đường dẫn | Cách sử dụng |
+|---|---|---|
+| Cửa hàng | `/`, `/products`, `/products/{id}`, `/promotions` | Tìm bằng `?q=...`, xem danh mục bằng `?categoryId=...` và chọn SKU bằng `?variant=...` ở trang chi tiết. Trang khuyến mãi lấy các SKU có giá bán thấp hơn giá gốc. |
+| Thông tin | `/about`, `/contact` | Có thể đặt `SUPPORT_EMAIL` trong `.env` để mở thư soạn sẵn trong ứng dụng email. Nếu chưa đặt, người dùng có thể sao chép nội dung. |
+| Xác thực | `/login`, `/register`, `/verify`, `/forgot-password`, `/reset-password` | Dùng API xác thực hiện có. Đăng ký và khôi phục mật khẩu cần cấu hình SMTP để nhận OTP. |
+| Mua sắm | `/account/wishlist`, `/cart`, `/checkout`, `/order-success` | Giỏ hàng và yêu thích lưu trên trình duyệt, tách riêng khách và từng tài khoản. Giá và tồn kho được kiểm tra lại qua API. |
+| Tài khoản | `/account`, `/account/addresses`, `/account/orders`, `/account/orders/{id}`, `/account/notifications` | Chỉnh hồ sơ, đổi mật khẩu. CUSTOMER có thể quản lý địa chỉ, tra cứu đơn và đánh dấu thông báo đã đọc. |
+| Người bán | `/manage#products`, `/manage#inventory` | Thêm và sửa sản phẩm trong hộp thoại, quản lý SKU và kho của shop. Thống kê kho tính trên trang kết quả hiện tại. |
+| Quản lý danh mục | `/manage#categories`, `/manage#brands`, `/manage#attributes`, `/manage#review` | ADMIN quản lý danh mục, thương hiệu, thuộc tính và xét duyệt sản phẩm. |
+| Quản trị sàn | `/admin`, `/admin/orders`, `/admin/orders/{id}`, `/admin/users`, `/admin/promotions`, `/admin/reviews`, `/admin/chat`, `/admin/reports` | Các trang này phục vụ tra cứu và báo cáo. Chat chỉ hiển thị các cuộc hội thoại mà quản trị viên là thành viên. |
+
+**Đặt hàng thử** dùng mã giảm giá mô phỏng `UTE10` và lưu kết quả trong phiên trình duyệt. Thử đặt hàng không thu tiền, tạo đơn trên máy chủ, trừ kho hay xóa giỏ hàng. Lịch sử đơn và báo cáo chỉ dùng đơn từ cơ sở dữ liệu.
+
+Các trang tải dữ liệu qua `/api/account`, `/api/customer/**`, `/api/admin/console/**` và các API sản phẩm bên dưới. Spring Security kiểm tra quyền ở API. Đường dẫn HTML chỉ trả về giao diện ban đầu.
+
+### Cấu trúc Thymeleaf
+
+Các trang khách hàng nằm trực tiếp trong [templates](src/main/resources/templates). Tên tệp và URL được ánh xạ trong [CatalogPages](src/main/java/com/ute/utecommerce/controller/CatalogPages.java).
+
+- `cart.html`, `checkout.html`, `order-success.html` và `favorites.html` lần lượt phục vụ `/cart`, `/checkout`, `/order-success` và `/account/wishlist`.
+- `admin/dashboard.html` dùng cho nhóm trang `/admin`. `admin/manage.html` dùng cho `/manage` của người bán và quản trị viên.
+- `fragments/header.html` và `fragments/footer.html` chứa đầu và cuối trang. `fragments/cards.html`, `fragments/account.html` và `fragments/shopping.html` chứa các thành phần dùng chung cho sản phẩm, tài khoản và mua sắm.
+- `email/`, `policies/` và `shipper/` dành cho mẫu thư, chính sách và giao hàng sau này. Thư OTP hiện dùng văn bản thuần.
+
+## Sản phẩm và tồn kho
+
+| Trang | Người sử dụng | Chức năng |
+|---|---|---|
+| [Danh sách sản phẩm](http://localhost:8080/products) | Khách | Tìm theo tên sản phẩm, cửa hàng, thương hiệu hoặc SKU. Lọc danh mục và danh mục con, thương hiệu, khoảng giá, tình trạng còn hàng. Sắp xếp và phân trang. |
+| `/products/{id}` | Khách | Xem ảnh, thông số và mô tả. Đổi biến thể để xem giá và số lượng khả dụng. |
+| [Quản lý](http://localhost:8080/manage) | SELLER | Tạo, sửa, ngừng bán hoặc xóa mềm sản phẩm của shop. Quản lý biến thể, nhập xuất và xem lịch sử kho. |
+| [Quản lý](http://localhost:8080/manage) | ADMIN | Quản lý danh mục nhiều cấp và thương hiệu. Tạo thuộc tính, thêm giá trị, duyệt hoặc từ chối sản phẩm. |
+
+### Chạy cục bộ
+
+1. Dùng Java 21, Maven và cơ sở dữ liệu MySQL dành riêng cho phát triển. Khởi tạo dữ liệu theo [schema](database/utecommerce.sql) trên CSDL trống, sau đó chạy [seed tài khoản](database/seed.sql). Cấu hình các biến trong [.env.example](.env.example) vào tệp `.env` cục bộ. JWT_SECRET cần ít nhất 32 byte UTF-8. Không đưa thông tin xác thực môi trường cá nhân vào Git.
+2. Chạy `mvn spring-boot:run`. Mặc định ứng dụng phục vụ trên cổng 8080. Trang chủ ở `/`, danh sách sản phẩm ở `/products`.
+3. Seed tạo `admin@utecommerce.local`, `seller@utecommerce.local` và `customer@utecommerce.local`, cùng mật khẩu phát triển `Welcome@UTE2026`. Tài khoản bán hàng có sẵn shop ACTIVE. Chỉ dùng các tài khoản này ở môi trường cục bộ; hãy đổi mật khẩu trước khi mở ứng dụng ra ngoài máy phát triển. Quản trị viên có thể cấp quyền qua `PUT /api/admin/users/{id}/roles`. API này thay toàn bộ tập quyền.
+4. Mở `/manage` để đăng nhập. Giao diện sử dụng API tài khoản hiện có và lưu access token trong sessionStorage của tab. Hết phiên cần đăng nhập lại. Đăng xuất sẽ thu hồi các phiên của tài khoản theo API hiện tại.
+
+Nếu khởi động báo `Could not resolve placeholder 'JWT_SECRET'`, kiểm tra thư mục làm việc có cả `pom.xml` và `.env`. Với tệp `.env` cũ chỉ có thông tin MySQL, bổ sung các biến còn thiếu theo `.env.example` và giữ nguyên các giá trị đã có. Có thể dùng `openssl rand -hex 32` để tạo khóa riêng một lần cho môi trường mới. Giữ khóa ổn định giữa các lần chạy. Có thể để trống `MAIL_USERNAME` và `MAIL_PASSWORD` khi chỉ xem sản phẩm. Cần điền tài khoản và mật khẩu ứng dụng SMTP để gửi mã OTP.
+
+### Đưa sản phẩm lên sàn
+
+1. Quản trị viên tạo danh mục đang hoạt động. Có thể thêm thương hiệu và các thuộc tính, chẳng hạn “Màu sắc” với hai giá trị “Đen” và “Trắng”.
+2. Người bán chọn **Sản phẩm → Thêm sản phẩm**. Mỗi sản phẩm cần ít nhất một SKU hoạt động. Sản phẩm không có phân loại dùng một SKU không chọn thuộc tính. Mỗi tổ hợp chỉ xuất hiện một lần. Giá bán không âm, giá gốc nếu có phải từ giá bán trở lên.
+3. Ảnh dùng URL HTTPS. Ảnh đầu tiên là ảnh chính, tối đa 12 ảnh. Có thể gắn ảnh riêng từng SKU. Hệ thống lưu liên kết, không tải tệp lên Cloudinary. Ảnh liên kết ngoài chưa có ID Cloudinary được đánh dấu bằng tiền tố `external:` trong `product_images.public_id`.
+4. Chọn **Lưu nháp** hoặc **Gửi duyệt**. Quản trị viên khác chủ shop mở **Duyệt sản phẩm → Chi tiết** để duyệt hoặc ghi lý do từ chối. Người bán xem lý do trong màn sửa, chỉnh nội dung và gửi lại.
+5. Trang công khai chỉ hiện sản phẩm ACTIVE, APPROVED, chưa xóa, có SKU hoạt động, thuộc shop và cây danh mục đang hoạt động. Nếu có thương hiệu thì thương hiệu cũng phải hoạt động. Sửa nội dung sẽ chuyển sản phẩm về PENDING. Chỉ điều chỉnh kho thì giữ kết quả duyệt.
+
+### Quy tắc kho
+
+- Số lượng khả dụng bằng tồn kho trừ số lượng đang giữ. Tồn đầu kỳ lớn hơn 0 sinh giao dịch INITIAL. Mọi lần nhập hoặc xuất sau đó đi qua **Tồn kho → Điều chỉnh** và tạo giao dịch ADJUSTMENT kèm người thực hiện, số lượng trước và sau, ghi chú và thời điểm.
+- Mỗi lần điều chỉnh dùng phiên bản hiện tại của SKU. Nếu có xung đột, tải lại dữ liệu trước khi thử lại. Không thể xuất quá lượng khả dụng, ngừng bán biến thể đang giữ hàng hoặc xóa sản phẩm đang giữ hàng.
+- SKU đã lưu được chuyển sang ngừng bán khi không dùng nữa để bảo toàn lịch sử. Xóa sản phẩm sẽ ẩn sản phẩm và SKU khỏi danh sách quản lý, kho và trang công khai, đồng thời giữ các bản ghi trong CSDL. Danh mục hoặc thương hiệu đang được tham chiếu có thể tạm ẩn.
+
+### API
+
+Các đường dẫn dưới đây có tiền tố `/api`. Phần quản lý yêu cầu `Authorization: Bearer <accessToken>`. Gửi nội dung JSON. Chỉ số trang bắt đầu từ 0. Kết quả phân trang gồm `items`, `totalElements`, `totalPages`.
+
+| Phương thức và đường dẫn | Dữ liệu |
+|---|---|
+| GET `/catalog/options`, GET `/admin/catalog/options` | Danh mục, thương hiệu và thuộc tính. Bản quản trị gồm cả mục đã ẩn. |
+| GET `/catalog/products`, GET `/catalog/products/{id}` | Danh sách nhận `q`, `categoryId`, `brandId`, `minPrice`, `maxPrice`, `inStock`, `discounted`, `sort` (newest, priceAsc, priceDesc), `page`. Giá và tồn kho tính trên các SKU khớp. |
+| GET, POST `/seller/products`, GET, PUT, DELETE `/seller/products/{id}` | [Cấu trúc sản phẩm](src/main/java/com/ute/utecommerce/dto/Products.java). PUT gửi đầy đủ sản phẩm, ảnh, thông số, tất cả SKU cũ có ID và giá trị `updatedAt` vừa đọc. Chỉ gửi `initialStock` cho SKU mới. |
+| GET `/seller/inventory`, GET `/seller/inventory/{variantId}/history` | Kho tìm theo `q`. Cả hai hỗ trợ `page`, 20 dòng mỗi trang. |
+| POST `/seller/inventory/{variantId}/adjust` | Gửi `{"delta":-2,"note":"Kiểm kê","version":1}` với version lấy từ danh sách kho. Dùng số nguyên dương để nhập, âm để xuất. |
+| POST `/admin/categories`, `/admin/brands`. PUT, DELETE thêm `/{id}` | [Cấu trúc danh mục và thương hiệu](src/main/java/com/ute/utecommerce/dto/Taxonomy.java). Danh mục có thể có parentId. |
+| POST `/admin/attributes`, POST `/admin/attributes/{id}/values` | Tạo thuộc tính bằng name và code. Thêm giá trị bằng value. |
+| GET `/admin/products`, GET `/admin/products/{id}`, PUT `/admin/products/{id}/approval` | Danh sách sản phẩm đã gửi duyệt. Quyết định gồm approvalStatus (APPROVED hoặc REJECTED), updatedAt và reason khi từ chối. |
+
+### Giao diện và kiểm thử
+
+Giao diện Thymeleaf dùng CSS Bootstrap có sẵn và [Be Vietnam Pro](src/main/resources/static/css/be-vietnam-pro/LICENSE) từ Fontsource 5.3.1. Ảnh bìa, phông chữ và biểu tượng dùng tài nguyên cục bộ. Ứng dụng không tạo sản phẩm mẫu khi khởi động.
+
+Chạy `mvn test` để kiểm tra các API bằng H2 ở chế độ tương thích MySQL. Các lớp ProductApiTests, TaxonomyApiTests và InventoryApiTests kiểm tra quyền, cây danh mục, phê duyệt, tra cứu, chỉnh sửa, tính nguyên tử và cạnh tranh khi cập nhật kho. StitchPagesTests kiểm tra kết xuất các trang. AdminConsoleTests và CustomerAccountTests kiểm tra phân quyền và dữ liệu theo tài khoản. Cần kiểm tra riêng trên MySQL trước khi đưa vào vận hành.

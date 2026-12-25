@@ -5,6 +5,7 @@ import jakarta.servlet.*;
 import jakarta.servlet.http.*;
 import java.io.IOException;
 import org.springframework.context.annotation.*;
+import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -29,6 +30,14 @@ public class ApiSecurity {
                 .authorizeHttpRequests(a -> a
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/css/**", "/js/**", "/images/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/", "/products", "/products/*", "/manage",
+                                "/login", "/register", "/forgot-password", "/reset-password", "/verify",
+                                "/cart", "/checkout", "/order-success", "/about", "/contact", "/promotions",
+                                "/account", "/account/addresses", "/account/orders", "/account/orders/*",
+                                "/account/wishlist", "/account/notifications", "/admin", "/admin/orders",
+                                "/admin/orders/*", "/admin/users", "/admin/promotions", "/admin/chat",
+                                "/admin/reviews", "/admin/reports",
+                                "/api/catalog/options", "/api/catalog/products", "/api/catalog/products/*").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/verify",
                                 "/api/auth/resend", "/api/auth/forgot-password", "/api/auth/reset-password",
                                 "/api/auth/refresh").permitAll()

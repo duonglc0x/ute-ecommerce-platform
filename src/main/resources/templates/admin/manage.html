@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Quản lý sản phẩm | UTECommerce</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" th:href="@{/css/be-vietnam-pro/font.css}" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" th:href="@{/css/manage.css}" href="/css/manage.css">
+    <script type="module" th:src="@{/js/manage.js}" src="/js/manage.js"></script>
+</head>
+<body>
+<main id="welcome">
+    <div class="login-panel">
+        <section class="intro">
+            <a href="/" class="wordmark">UTECommerce</a>
+            <div>
+                <small>Kênh quản lý</small>
+                <h1>Sản phẩm <br>và tồn kho</h1>
+                <p>Dành cho người bán và quản trị viên.</p>
+            </div>
+        </section>
+        <section class="login-body">
+            <div class="text-center">
+                <small>Chào mừng trở lại</small>
+                <h2>Đăng nhập</h2>
+                <p>Sử dụng tài khoản UTECommerce của bạn</p>
+            </div>
+            <form id="login" method="post">
+                <label>Email<input required type="email" name="email" maxlength="255" autocomplete="username" placeholder="ban@example.com"></label>
+                <label>Mật khẩu<input required type="password" name="password" maxlength="72" autocomplete="current-password" placeholder="Nhập mật khẩu"></label>
+                <p role="alert" id="login-error"></p>
+                <button class="gold w-100">Đăng nhập</button>
+                <a href="/forgot-password?next=/manage">Quên mật khẩu?</a>
+                <a href="/products">Xem sản phẩm</a>
+            </form>
+            <noscript>Vui lòng bật JavaScript để đăng nhập.</noscript>
+        </section>
+    </div>
+</main>
+<div id="workspace" hidden>
+    <header>
+        <div class="wrapper d-flex align-items-center justify-content-between">
+            <a class="wordmark" href="/"><img src="/images/Logo.png" width="64" height="64" alt="">UTECommerce</a>
+            <nav class="crumb" aria-label="Đường dẫn"><a href="/">Trang chủ</a> / Quản lý / <b id="trail"></b></nav>
+            <nav class="d-flex align-items-center gap-2">
+                <a class="browse" href="/products">Xem sản phẩm</a>
+                <button id="logout">Đăng xuất</button>
+            </nav>
+        </div>
+    </header>
+    <main class="wrapper">
+        <div class="workspace-grid">
+            <aside>
+                <a class="portal-brand" href="/"><span id="store"></span><div>UTECommerce<small id="portal"></small></div></a>
+                <nav id="menu" aria-label="Chức năng quản lý"></nav>
+                <a href="/account" class="identity"><span id="avatar"></span><div><strong id="person"></strong><div id="roles"></div></div></a>
+            </aside>
+            <section id="panel" aria-labelledby="title">
+                <div class="headline">
+                    <div><h1 id="title"></h1><p id="subtitle"></p></div>
+                    <button class="gold" id="new-item" hidden></button>
+                </div>
+                <div id="metrics"></div>
+                <form id="filters" role="search">
+                    <input type="search" name="q" maxlength="255" aria-label="Từ khóa">
+                    <select name="status" aria-label="Trạng thái" hidden></select>
+                    <button class="primary">Tìm kiếm</button>
+                </form>
+                <p id="notice" role="status"></p>
+                <div id="results" aria-live="polite"></div>
+            </section>
+        </div>
+    </main>
+</div>
+<dialog id="editor" aria-labelledby="editor-title">
+    <form id="edit-form">
+        <div class="dialog-heading"><h2 id="editor-title"></h2><button type="button" class="close" aria-label="Đóng">×</button></div>
+        <div id="fields"></div>
+        <div class="dialog-actions">
+            <p role="alert" id="form-error"></p>
+            <button type="button" class="close" id="cancel">Hủy</button>
+            <button type="submit" id="save" class="gold">Lưu</button>
+        </div>
+    </form>
+</dialog>
+</body>
+</html>

@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Liên hệ | UTECommerce</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/catalog.css">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/storefront.css">
+    <script type="module" src="/js/contact.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Đến nội dung chính</a>
+<header th:replace="~{fragments/header :: header}"></header>
+<main id="main" tabindex="-1">
+<section class="ute-width contact">
+    <div class="contact-intro"><h1>Liên hệ với UTECommerce</h1><p>Bạn cần hỗ trợ đơn hàng, thông tin sản phẩm hay hợp tác gian hàng?</p></div>
+    <div class="support">
+        <aside class="panel">
+            <h2>Thông tin hỗ trợ</h2>
+            <h3>Email</h3><p id="support-email" th:text="${supportEmail.isEmpty() ? 'Chưa cấu hình địa chỉ nhận thư' : supportEmail}"></p>
+            <h3>Tra cứu đơn hàng</h3><a href="/account/orders">Xem đơn hàng của tôi →</a>
+            <h3>Hỗ trợ tài khoản</h3><a href="/forgot-password">Khôi phục mật khẩu →</a>
+        </aside>
+        <form class="panel" id="support-form" method="post" th:attr="data-address=${supportEmail}">
+            <h2>Gửi yêu cầu hỗ trợ</h2>
+            <label>Họ và tên<input required maxlength="100" name="fullName" autocomplete="name"></label>
+            <label>Email<input required maxlength="255" type="email" name="email" autocomplete="email"></label>
+            <label>Số điện thoại<input name="phone" autocomplete="tel" type="tel" maxlength="20"></label>
+            <label>Chủ đề<select name="topic"><option>Hỗ trợ đơn hàng</option><option>Thông tin sản phẩm</option><option>Hợp tác gian hàng</option><option>Khác</option></select></label>
+            <label class="full">Nội dung tin nhắn<textarea name="message" required rows="5" maxlength="1200"></textarea></label>
+            <div class="full"><button class="gold" th:text="${supportEmail.isEmpty() ? 'Sao chép yêu cầu' : 'Mở ứng dụng email'}"></button><p role="status" id="mail-status"></p></div>
+        </form>
+    </div>
+    <div class="faq"><h2>Câu hỏi thường gặp</h2>
+        <details><summary>Làm thế nào để theo dõi đơn hàng?</summary><p>Đăng nhập và mở Đơn hàng để xem từng đơn và mã vận chuyển nếu có.</p></details>
+        <details><summary>Làm sao để biết sản phẩm còn hàng?</summary><p>Chọn phân loại trên trang chi tiết để xem số lượng có thể mua của từng biến thể.</p></details>
+        <details><summary>Vì sao đơn dùng thử không có trong lịch sử?</summary><p>Thanh toán mô phỏng chỉ tạo bản xem trước trên trình duyệt, không gửi đơn cho cửa hàng.</p></details>
+    </div>
+</section>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+
+</body>
+</html>

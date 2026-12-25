@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:fragment="head(title)">
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="${title} + ' | UTECommerce'">Giỏ hàng | UTECommerce</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/shopping.css">
+    <script type="module" src="/js/site.js"></script>
+    <script type="module" src="/js/shopping.js"></script>
+</head>
+<body>
+<th:block th:fragment="intro">
+    <svg class="sh-symbols" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+        <symbol id="sh-bag" viewBox="0 0 24 24"><path d="M4 8h16l1 13H3L4 8ZM8 10V7a4 4 0 1 1 8 0v3"/></symbol>
+        <symbol id="sh-store" viewBox="0 0 24 24"><path d="M4 11v10h16V11M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM9 21v-6h6v6"/></symbol>
+        <symbol id="sh-bin" viewBox="0 0 24 24"><path d="M3 6h18M5 6l1 15h12l1-15M9 6V3h6v3M10 10v7m4-7v7"/></symbol>
+        <symbol id="sh-arrow" viewBox="0 0 24 24"><path d="M3 12h18m-7-7 7 7-7 7"/></symbol>
+        <symbol id="sh-check" viewBox="0 0 24 24"><path d="m5 12 5 5 9-10"/></symbol>
+        <symbol id="sh-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="13" height="13" rx="2"/><path d="M4 16H3V3h13v1"/></symbol>
+    </svg>
+    <nav aria-label="Đường dẫn" class="sh-crumb">
+        <a href="/">Trang chủ</a>
+        <a href="/cart" id="sh-back-cart" hidden>Giỏ hàng</a>
+        <span aria-current="page" id="sh-current"></span>
+    </nav>
+    <noscript>Vui lòng bật JavaScript để sử dụng trang này.</noscript>
+    <h1 id="sh-heading" hidden></h1>
+    <p class="sh-message" id="sh-status" role="status">Đang tải…</p>
+    <section class="sh-panel sh-center" id="sh-empty" hidden>
+        <svg aria-hidden="true"><use href="#sh-bag"/></svg>
+        <h2 id="sh-empty-title"></h2>
+        <a class="sh-button sh-gold" id="sh-empty-link" href="/products">Khám phá sản phẩm</a>
+    </section>
+</th:block>
+    <aside th:fragment="summary(controls)" class="sh-panel sh-pad sh-summary">
+        <h2>Tóm tắt đơn hàng</h2>
+        <div id="sh-lines" hidden></div>
+        <form id="sh-coupon">
+            <label for="sh-discount">Mã giảm giá thử</label>
+            <div class="d-flex gap-2">
+                <input id="sh-discount" type="text" maxlength="30" placeholder="Nhập mã UTE10" required>
+                <button id="sh-apply" class="sh-button sh-navy">Áp dụng</button>
+            </div>
+            <p id="sh-feedback" role="status"></p>
+        </form>
+        <dl aria-live="polite">
+            <div><dt>Tạm tính</dt><dd id="sh-subtotal"></dd></div>
+            <div><dt>Giảm giá</dt><dd id="sh-savings"></dd></div>
+            <div><dt>Phí vận chuyển</dt><dd id="sh-fee"></dd></div>
+            <div class="sh-total"><dt>Tổng cộng</dt><dd id="sh-total"></dd></div>
+        </dl>
+        <p role="alert" id="sh-error"></p>
+        <th:block th:replace="${controls}"></th:block>
+    </aside>
+</body>
+</html>
