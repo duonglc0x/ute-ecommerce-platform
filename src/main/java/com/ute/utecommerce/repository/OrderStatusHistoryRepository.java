@@ -7,4 +7,6 @@ import org.springframework.data.jpa.repository.JpaRepository;
 public interface OrderStatusHistoryRepository extends JpaRepository<OrderStatusHistory, Long> {
 
     List<OrderStatusHistory> findByShopOrder_IdOrderByCreatedAtAscIdAsc(Long shopOrderId);
+
+    List<OrderStatusHistory> findByShopOrder_IdInOrderByCreatedAtAscIdAsc(List<Long> ids);
 }

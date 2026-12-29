@@ -38,15 +38,6 @@
 </th:block>
     <aside th:fragment="summary(controls)" class="sh-panel sh-pad sh-summary">
         <h2>Tóm tắt đơn hàng</h2>
-        <div id="sh-lines" hidden></div>
-        <form id="sh-coupon">
-            <label for="sh-discount">Mã giảm giá thử</label>
-            <div class="d-flex gap-2">
-                <input id="sh-discount" type="text" maxlength="30" placeholder="Nhập mã UTE10" required>
-                <button id="sh-apply" class="sh-button sh-navy">Áp dụng</button>
-            </div>
-            <p id="sh-feedback" role="status"></p>
-        </form>
         <dl aria-live="polite">
             <div><dt>Tạm tính</dt><dd id="sh-subtotal"></dd></div>
             <div><dt>Giảm giá</dt><dd id="sh-savings"></dd></div>

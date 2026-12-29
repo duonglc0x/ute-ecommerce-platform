@@ -1,18 +1,14 @@
-import {cartRows, cartReady, editCart, reloadCart, storageKey, beginCheckout, profile} from './basket.js';
+import {cartRows, cartReady, editCart, reloadCart, beginCheckout, profile} from './basket.js';
 
 const el = name => document.getElementById('sh-' + name);
 const cart = location.pathname === '/cart';
 const signedIn = !!sessionStorage.getItem('ute-access');
 const checkout = location.pathname === '/checkout';
 const success = location.pathname === '/order-success';
-const labels = {standard: 'Giao hàng tiêu chuẩn', express: 'Giao siêu tốc 2H',
-    cod: 'Thanh toán khi nhận hàng (COD)', qr: 'Chuyển khoản ngân hàng / QR Pay', wallet: 'Ví điện tử'};
 const moneyFormat = new Intl.NumberFormat('vi-VN', {style:'currency', currency:'VND', maximumFractionDigits:2});
 const money = amount => moneyFormat.format(amount);
 const count = items => items.reduce((sum, row) => sum + row.quantity, 0);
 let rows = [];
-let coupon = false;
-let delivery = 'standard';
 let version = '';
 let busy = false;
 
@@ -242,110 +238,32 @@ function renderCart() {
 function recalculate() {
     const items = rows.filter(r => r.selected && !r.unavailable);
     const subtotal = items.reduce((sum,row) => sum + (row.lineTotal ?? row.price * row.quantity),0);
-    const fee = cart ? 0 : delivery === 'express' ? 45000 : 30000;
-    const saved = coupon ? Math.round(subtotal * 0.1) : 0;
     el('subtotal').textContent = money(subtotal);
-    el('savings').textContent = money(-saved || 0);
-    el('fee').textContent = cart ? 'Tính khi thanh toán' : money(fee);
-    el('total').textContent = money(subtotal + fee - saved);
-}
-
-function renderCoupon() {
-    el('discount').value = coupon ? 'UTE10' : '';
-    el('discount').readOnly = coupon;
-    el('apply').textContent = coupon ? 'Gỡ mã' : 'Áp dụng';
-    el('feedback').textContent = coupon ? 'Đã áp dụng giảm 10% cho đơn thử.' : '';
-    el('coupon').onsubmit = event => {
-        event.preventDefault();
-        if (!coupon && el('discount').value.trim().toUpperCase() !== 'UTE10') {
-            el('feedback').textContent = 'Dùng mã thử UTE10 để giảm 10%.';
-            return;
-        }
-        coupon = !coupon;
-        sessionStorage.setItem(storageKey('discount'),String(coupon));
-        renderCoupon();
-        recalculate();
-    };
-}
-
-function summaryLines() {
-    el('lines').hidden = false;
-    el('lines').replaceChildren(...rows.map(row => itemLine(row,false)));
-    recalculate();
-}
-
-function renderSuccess() {
-    const receipt = JSON.parse(sessionStorage.getItem(storageKey('demo')));
-    if (!receipt || receipt.code !== new URLSearchParams(location.search).get('demo') || !receipt.items?.length) {
-        return empty('Chưa có đơn thử trong phiên này','/cart','Xem giỏ hàng');
-    }
-    rows = receipt.items;
-    delivery = receipt.delivery;
-    coupon = receipt.coupon;
-    el('success').hidden = false;
-    el('receipt').hidden = false;
-    el('coupon').hidden = true;
-    el('order-code').textContent = receipt.code;
-    el('shipping-name').textContent = labels[delivery];
-    el('payment-name').textContent = labels[receipt.payment];
-    el('copy-code').onclick = async () => {
-        try {
-            await navigator.clipboard.writeText(receipt.code);
-            el('copied').textContent = 'Đã sao chép mã đơn thử.';
-        } catch {
-            el('copied').textContent = 'Hãy chọn mã để sao chép thủ công.';
-        }
-    };
-    summaryLines();
-}
-
-async function finish(event) {
-    event.preventDefault();
-    if (busy) return;
-    busy = true;
-    el('submit').disabled = true;
-    el('error').textContent = '';
-    try {
-        await reloadCart();
-        const current = cartRows().filter(item => rows.some(row => row.cartItemId === item.cartItemId));
-        if (version !== JSON.stringify(cartRows()) || current.length !== rows.length || current.some(row => row.unavailable)) {
-            throw new Error('Giỏ hàng, giá hoặc tồn kho đã thay đổi. Vui lòng quay lại giỏ hàng để kiểm tra.');
-        }
-        // The demonstration never serializes the recipient fields or calls an order/payment endpoint.
-        const code = 'DEMO-' + Date.now().toString(36).toUpperCase();
-        const payment = el('checkout').elements.payment.value;
-        sessionStorage.setItem(storageKey('demo'), JSON.stringify({code, payment, delivery, coupon, items:current}));
-        el('checkout').reset();
-        location.assign('/order-success?demo=' + code);
-    } catch (error) {
-        el('error').textContent = error.message || 'Không thể tạo đơn thử. Vui lòng thử lại.';
-        el('submit').disabled = false;
-        busy = false;
-    }
+    el('savings').textContent = money(0);
+    el('fee').textContent = 'Tính khi thanh toán';
+    el('total').textContent = money(subtotal);
 }
 
 async function init() {
-    const title = cart ? 'Giỏ hàng' : checkout ? 'Thanh toán' : 'Đặt hàng thử thành công';
+    const title = cart ? 'Giỏ hàng' : checkout ? 'Thanh toán' : 'Thông tin đơn hàng';
     el('current').textContent = title;
     document.title = title + ' | UTECommerce';
     el('back-cart').hidden = cart;
     el('status').textContent = '';
     const user = await profile;
     if (user && !user.roles.includes('CUSTOMER')) return empty('Chức năng dành cho khách hàng','/products','Tiếp tục mua sắm');
-    if (!user && (checkout || success)) return empty('Vui lòng đăng nhập trước khi thanh toán','/login?next=/cart','Đăng nhập');
-    if (success) {
-        el('layout').hidden = false;
-        renderSuccess();
-        return;
+    if (!cart) {
+        if (!user) return empty('Vui lòng đăng nhập để tiếp tục','/login?next=' + encodeURIComponent(location.pathname + location.search),'Đăng nhập');
+        const {openOrder} = await import('./checkout.js');
+        return openOrder({el,node,money,empty,media,success});
     }
-    el('heading').textContent = cart ? 'Giỏ hàng của bạn' : 'Thanh toán đơn hàng';
+    el('heading').textContent = 'Giỏ hàng của bạn';
     el('heading').hidden = false;
     el('status').textContent = 'Đang kiểm tra giá và tồn kho…';
     await cartReady;
     const items = cartRows();
     version = JSON.stringify(items);
-    const ids = checkout ? JSON.parse(sessionStorage.getItem(storageKey('checkout')) || '[]') : [];
-    rows = await refresh(cart ? items : items.filter(row => ids.includes(row.cartItemId)));
+    rows = await refresh(items);
     const guestSelection = signedIn && cart && JSON.parse(sessionStorage.getItem('ute-shop:guest:selection'));
     for (const row of rows) {
         if (guestSelection) row.selected = guestSelection.includes(row.variantId);
@@ -353,32 +271,15 @@ async function init() {
     }
     if (guestSelection) sessionStorage.removeItem('ute-shop:guest:selection');
     el('status').textContent = '';
-    coupon = sessionStorage.getItem(storageKey('discount')) === 'true';
-    renderCoupon();
     el('layout').hidden = false;
-    if (cart) {
-        el('cart').hidden = false;
-        el('next').hidden = false;
-        if (signedIn) el('local').textContent = 'Giỏ hàng được lưu trong tài khoản của bạn.';
-        el('next').onclick = () => {
-            try { beginCheckout(rows.filter(row => row.selected && !row.unavailable)); }
-            catch (error) { el('error').textContent = error.message; }
-        };
-        renderCart();
-    } else if (checkout) {
-        if (!rows.length || rows.length !== ids.length || rows.some(row => row.unavailable)) {
-            return empty('Chọn sản phẩm còn hàng trước khi thanh toán','/cart','Quay lại giỏ hàng');
-        }
-        el('checkout').hidden = false;
-        el('submit').hidden = false;
-        el('back').hidden = false;
-        el('checkout').onchange = () => {
-            delivery = el('checkout').elements.delivery.value;
-            recalculate();
-        };
-        el('checkout').onsubmit = finish;
-        summaryLines();
-    }
+    el('cart').hidden = false;
+    el('next').hidden = false;
+    if (signedIn) el('local').textContent = 'Giỏ hàng được lưu trong tài khoản của bạn.';
+    el('next').onclick = () => {
+        try { beginCheckout(rows.filter(row => row.selected && !row.unavailable)); }
+        catch (error) { el('error').textContent = error.message; }
+    };
+    renderCart();
 }
 
 window.addEventListener('storage', event => {

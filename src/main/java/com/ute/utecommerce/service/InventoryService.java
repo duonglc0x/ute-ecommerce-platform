@@ -2,6 +2,7 @@ package com.ute.utecommerce.service;
 
 import com.ute.utecommerce.dto.Inventory.*;
 import com.ute.utecommerce.entity.InventoryTransaction;
+import com.ute.utecommerce.entity.OrderItem;
 import com.ute.utecommerce.entity.ProductVariant;
 import com.ute.utecommerce.repository.InventoryTransactionRepository;
 import com.ute.utecommerce.repository.ProductVariantRepository;
@@ -51,7 +52,7 @@ public class InventoryService {
         if (variant.getVersion() != 0 || variant.getStockQuantity() != 0) {
             throw new ResponseStatusException(CONFLICT, "Chỉ được nhập tồn đầu kỳ cho biến thể mới.");
         }
-        recordChange(variant, quantity, actor, "INITIAL", null);
+        recordChange(variant, quantity, actor, "INITIAL", null, null);
     }
 
     @Transactional
@@ -65,11 +66,16 @@ public class InventoryService {
         int delta = body.delta().intValueExact();
         if (delta == 0) throw new ResponseStatusException(BAD_REQUEST, "Số lượng điều chỉnh phải khác 0.");
         String note = body.note() == null || body.note().isBlank() ? null : body.note().strip();
-        recordChange(variant, delta, actor, "ADJUSTMENT", note);
+        recordChange(variant, delta, actor, "ADJUSTMENT", note, null);
         return item(variant);
     }
 
-    private void recordChange(ProductVariant variant, int delta, Long actor, String type, String note) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void sale(OrderItem line, Long actor) {
+        recordChange(line.getVariant(), -line.getQuantity(), actor, "SALE", "Đặt hàng COD", line);
+    }
+
+    private void recordChange(ProductVariant variant, int delta, Long actor, String type, String note, OrderItem line) {
         int before = variant.getStockQuantity();
         long after = (long) before + delta;
         if (after < variant.getReservedQuantity()) {
@@ -81,6 +87,7 @@ public class InventoryService {
         variant.setStockQuantity((int) after);
         InventoryTransaction entry = new InventoryTransaction();
         entry.setVariant(variant);
+        entry.setOrderItem(line);
         entry.setCreatedBy(users.getReferenceById(actor));
         entry.setTransactionType(type);
         entry.setStockBefore(before);

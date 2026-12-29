@@ -1,6 +1,6 @@
 # Giỏ hàng UTECommerce
 
-Khách mua sắm ở [trang sản phẩm](http://localhost:8081/products) và [giỏ hàng](http://localhost:8081/cart). Khách chưa đăng nhập lưu giỏ trên thiết bị. Tài khoản có quyền CUSTOMER dùng MySQL. Thanh toán ngày 1 chỉ là bản thử trên trình duyệt.
+Khách mua sắm ở [trang sản phẩm](http://localhost:8081/products) và [giỏ hàng](http://localhost:8081/cart). Khách chưa đăng nhập lưu giỏ trên thiết bị. Tài khoản có quyền CUSTOMER dùng MySQL. Xem [Checkout](checkout.md) và [đặt hàng COD](order.md).
 
 ## Dữ liệu và quy tắc
 
@@ -80,7 +80,7 @@ Lỗi nghiệp vụ có dạng `{"message":"Chỉ còn 2 sản phẩm."}`. Sprin
 2. Sau đăng nhập, trang cửa hàng xác minh ID và vai trò bằng `GET /api/account`. Chỉ CUSTOMER mới gộp giỏ khách và dữ liệu cũ ở `ute-shop:<id>:cart` của chính tài khoản. Khóa `:owner` ghi nhận tài khoản đang đồng bộ phần khách còn lại, tránh nhập sang người khác nếu có lỗi. Trình duyệt có Web Locks sẽ tuần tự hóa thao tác gộp giữa các tab.
 3. Với một SKU xuất hiện nhiều lần, kết quả là số lớn nhất giữa các dòng gửi lên và số đang có. Ví dụ giỏ khách có 3, giỏ tài khoản có 2 thì kết quả là 3 kể cả khi gửi lại. Nếu số này vượt tồn, server giữ nguyên dòng cũ, trả lý do và giữ dữ liệu khách chờ xử lý. Quy tắc này khác thao tác POST thêm hàng thông thường.
 4. Sau khi server xác nhận, chỉ các dòng thành công và chưa bị thay đổi trên thiết bị mới được dọn. Lỗi kết nối giữ nguyên phần chưa xác nhận. Đăng nhập lại đúng tài khoản để thử lại. Trình duyệt không dùng bản lưu cũ thay cho phản hồi server. Khi đăng xuất hoặc nhận 401, giao diện xóa dữ liệu phiên của tài khoản và không chép giỏ về khu vực khách.
-5. Khi khách nhấn thanh toán, giao diện lưu tạm lựa chọn SKU, chuyển đến đăng nhập rồi quay lại giỏ để kiểm tra. Với CUSTOMER, nút thanh toán lưu mảng `cartItemId` vào sessionStorage dưới khóa `ute-shop:<id>:checkout`. Trang `/checkout` đối chiếu với giỏ hiện tại và từ chối nếu thiếu dòng hoặc dòng đã mất khả dụng. Mua ngay chỉ chọn dòng của SKU vừa thêm. Bản thử không tạo đơn, không thu tiền, không giữ hàng và không xóa giỏ. Backend ngày 2 cần kiểm tra lại chủ sở hữu, giá và tồn trong giao dịch tạo đơn.
+5. Khi khách nhấn thanh toán, giao diện lưu tạm lựa chọn SKU, chuyển đến đăng nhập rồi quay lại giỏ để kiểm tra. Với CUSTOMER, nút thanh toán lưu mảng `cartItemId` vào sessionStorage dưới khóa `ute-shop:<id>:checkout`. Trang `/checkout` đối chiếu với giỏ hiện tại và từ chối nếu thiếu dòng hoặc dòng đã mất khả dụng. Mua ngay chỉ chọn dòng của SKU vừa thêm. Khi đặt hàng, máy chủ kiểm tra lại quyền sở hữu, giá và tồn dưới khóa. Giao dịch thành công chỉ xóa các dòng đã mua.
 
 ## Kiểm tra bằng Postman
 
@@ -94,7 +94,7 @@ Lỗi nghiệp vụ có dạng `{"message":"Chỉ còn 2 sản phẩm."}`. Sprin
 
 - Trong cửa sổ riêng tư, thêm hàng trên trang chủ, danh sách và chi tiết. Kiểm tra huy hiệu, thêm SKU thứ hai, tăng, giảm, nhập số lượng. Tắt chọn tất cả, chọn theo shop rồi theo dòng và so lại tạm tính.
 - Đăng nhập, tải lại, đăng xuất và thử tài khoản thứ hai. Thử chặn POST merge trong DevTools, xác nhận dữ liệu khách còn nguyên rồi mở lại kết nối và đăng nhập lại. Kiểm tra cả màn hình 375 px.
-- Giảm tồn hoặc ẩn sản phẩm trong môi trường thử. Tải lại giỏ và kiểm tra dòng đó không chọn được. Xóa dòng, thử hủy và xác nhận xóa tất cả. Chọn một phần giỏ rồi mở checkout, đối chiếu khóa phiên và số dòng. Quay về giỏ để xác nhận dữ liệu vẫn còn.
+- Giảm tồn hoặc ẩn sản phẩm trong môi trường thử. Tải lại giỏ và kiểm tra dòng đó không chọn được. Xóa dòng, thử hủy và xác nhận xóa tất cả. Chọn một phần giỏ rồi mở checkout, đối chiếu khóa phiên và số dòng. Trước khi đặt, quay về giỏ để xác nhận dữ liệu vẫn còn. Sau khi đặt COD, kiểm tra các dòng chưa mua vẫn còn trong giỏ.
 - Chạy `mvn clean test` và `node --test src/test/js/basket.test.mjs`. Xem thêm [Wishlist](wishlist.md).
 
 ## SQL chỉ đọc

@@ -21,6 +21,7 @@ public class CustomerAccountService {
     private final AddressRepository addresses;
     private final NotificationRepository notifications;
     private final OrderRepository orders;
+    private final OrderStatusHistoryRepository events;
     private final CustomerAccountRepository account;
 
     public List<AddressView> addresses(Long actor) {
@@ -109,13 +110,22 @@ public class CustomerAccountService {
                 Collectors.mapping(i -> new Line(i.getProductName(),i.getVariantName(),i.getSku(),i.getImageUrl(),
                         i.getUnitPrice(),i.getQuantity(),i.getTotalPrice()),Collectors.toList())));
         Map<Long,Shipment> shipping = new HashMap<>();
+        Map<Long,List<StatusEvent>> timeline = new HashMap<>();
+        if (detail && !ids.isEmpty()) {
+            for (var event : events.findByShopOrder_IdInOrderByCreatedAtAscIdAsc(ids)) {
+                timeline.computeIfAbsent(event.getShopOrder().getId(), k -> new ArrayList<>())
+                        .add(new StatusEvent(event.getOldStatus(), event.getNewStatus(), event.getNote(), event.getCreatedAt()));
+            }
+        }
         if (detail) account.shipments(ids).forEach(s -> shipping.put(s.getShopOrder().getId(),s));
         Map<Long,List<Parcel>> byOrder = new HashMap<>();
         for (var s : parcels) {
             Shipment tracking = shipping.get(s.getId());
             var parcel = new Parcel(s.getShop().getName(),s.getShopOrderCode(),s.getStatus(),
                     tracking == null ? null : tracking.getProvider().getName(),
-                    tracking == null ? null : tracking.getTrackingNumber(),lines.getOrDefault(s.getId(),List.of()));
+                    tracking == null ? null : tracking.getTrackingNumber(),lines.getOrDefault(s.getId(),List.of()),
+                    s.getShop().getId(), s.getSubtotal(), s.getShippingFee(), s.getShopDiscount().add(s.getPlatformDiscount()),
+                    s.getTotalAmount(), s.getNote(), timeline.getOrDefault(s.getId(), List.of()));
             byOrder.computeIfAbsent(s.getOrder().getId(), key -> new ArrayList<>()).add(parcel);
         }
         return rows.stream().map(o -> new Purchase(o.getId(),o.getOrderCode(),o.getCreatedAt(),o.getPaymentMethod(),

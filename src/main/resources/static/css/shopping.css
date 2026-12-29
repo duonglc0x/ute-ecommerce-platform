@@ -76,7 +76,12 @@
 #sh-feedback, .shopping .sh-note { display: block; margin-top: 10px; color: var(--sh-muted); font-size: .8rem; }
 #sh-local { text-align: center; }
 #sh-error, .sh-info .sh-warn { color: #ac211c; margin-bottom: 10px; }
-.sh-demo { background: #fff7de; color: #6c4e03; padding: 14px 18px; border: 1px solid #eedaa0; border-radius: 8px; }
+.sh-package + .sh-package { padding-top: 18px; border-top: 1px solid var(--sh-line); }
+.sh-package h3 { font-size: 1rem; font-weight: 700; }
+.sh-package textarea { display: block; width: 100%; margin-top: 6px; }
+#sh-addresses .sh-choice { overflow-wrap: anywhere; }
+#sh-address-form[hidden] { display: none; }
+#sh-checkout .d-flex .sh-button { width: auto; }
 .sh-step { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--sh-navy); color: white; font-size: .9rem; }
 .sh-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; }
 .sh-fields label { font-weight: 500; }

@@ -116,6 +116,7 @@ CREATE TABLE addresses (
 ) ENGINE=InnoDB;
 CREATE TABLE orders (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, order_code VARCHAR(50) NOT NULL UNIQUE, user_id BIGINT NOT NULL,
+ request_key VARCHAR(36), request_hash VARCHAR(64), UNIQUE KEY uk_order_user_request(user_id,request_key),
  receiver_name VARCHAR(255) NOT NULL, receiver_phone VARCHAR(20) NOT NULL, province VARCHAR(100) NOT NULL, ward VARCHAR(100) NOT NULL, district VARCHAR(100), address_detail VARCHAR(500) NOT NULL,
  subtotal DECIMAL(15,2) NOT NULL, shipping_fee DECIMAL(15,2) NOT NULL DEFAULT 0, discount_amount DECIMAL(15,2) NOT NULL DEFAULT 0, total_amount DECIMAL(15,2) NOT NULL,
  payment_method VARCHAR(30) NOT NULL, payment_status VARCHAR(30) NOT NULL DEFAULT 'PENDING',

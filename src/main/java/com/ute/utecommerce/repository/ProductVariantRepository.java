@@ -15,6 +15,10 @@ public interface ProductVariantRepository extends JpaRepository<ProductVariant, 
 
     Optional<ProductVariant> findBySku(String sku);
 
+    @Lock(LockModeType.PESSIMISTIC_WRITE)
+    @Query("select v from ProductVariant v where v.id in :ids order by v.id")
+    List<ProductVariant> lockForCheckout(List<Long> ids);
+
     boolean existsBySku(String sku);
 
     List<ProductVariant> findByProduct_IdOrderByIdAsc(Long productId);

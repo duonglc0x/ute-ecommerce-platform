@@ -8,5 +8,8 @@ public interface CartRepository extends JpaRepository<Cart, Long> {
 
     Optional<Cart> findByUser_Id(Long userId);
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<Cart> findLockedByUser_Id(Long userId);
+
     boolean existsByUser_Id(Long userId);
 }

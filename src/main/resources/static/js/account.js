@@ -234,16 +234,22 @@ async function addresses() {
     });
 }
 
-function parcelCard(parcel) {
+function parcelCard(parcel, detail = false) {
     return `<section class="ac-stack">
         <div class="ac-row"><strong>${escape(parcel.shopName)} · ${escape(parcel.shopOrderCode)}</strong>
             <span class="ac-badge">${escape(statusNames[parcel.status] || parcel.status)}</span></div>
         ${parcel.carrier ? `<p>Đơn vị vận chuyển · ${escape(parcel.carrier)} · ${escape(parcel.trackingNumber)}</p>` : ''}
         ${parcel.items.map(item => `<div class="ac-item">
             ${image(item.imageUrl)}
-            <div><strong>${escape(item.productName)}</strong><p>${escape(item.variantName || item.sku)} · SL ${item.quantity}</p></div>
+            <div><strong>${escape(item.productName)}</strong><p>${escape(item.variantName || item.sku)} · ${currency(item.unitPrice)} × ${item.quantity}</p></div>
             <strong class="ac-price">${currency(item.totalPrice)}</strong>
         </div>`).join('')}
+        ${detail ? `<div class="ac-row"><span>Phí giao hàng · ${currency(parcel.shippingFee)}</span>
+            <strong>Tổng của shop · ${currency(parcel.totalAmount)}</strong></div>
+            ${parcel.note ? '<p>Ghi chú · ' + escape(parcel.note) + '</p>' : ''}
+            <ol class="border-start ps-4 mb-0">${parcel.history.map(event => `<li>
+                <strong>${escape(statusNames[event.newStatus] || event.newStatus)}</strong> · ${date(event.createdAt)}
+                <p>${escape(event.note)}</p></li>`).join('')}</ol>` : ''}
     </section>`;
 }
 
@@ -256,7 +262,7 @@ async function orders() {
     const rows = await api(customer + '/orders?' + filter);
     const cards = rows.items.map(order => `<article class="ac-card ac-pad ac-stack">
         <div class="ac-row"><strong>Mã đơn · ${escape(order.orderCode)}</strong><span>${date(order.createdAt)}</span></div>
-        ${order.shops.map(parcelCard).join('')}
+        ${order.shops.map(s => parcelCard(s)).join('')}
         <div class="ac-row ac-border"><strong>Tổng tiền · <span class="ac-price">${currency(order.totalAmount)}</span></strong>
             <a href="/account/orders/${order.id}" class="ac-btn ac-gold">Xem chi tiết</a></div>
     </article>`).join('');
@@ -286,7 +292,7 @@ async function detail() {
                 <p>${escape(paymentNames[paymentStatus] || paymentStatus)}</p>
             </div>
         </div>
-        ${order.shops.map(s => `<div class="ac-card ac-pad">${parcelCard(s)}</div>`).join('')}
+        ${order.shops.map(s => `<div class="ac-card ac-pad">${parcelCard(s,true)}</div>`).join('')}
         <div class="ac-card ac-pad ac-stack">
             <div class="ac-row">Tạm tính <strong>${currency(order.subtotal)}</strong></div>
             <div class="ac-row">Phí vận chuyển <strong>${currency(order.shippingFee)}</strong></div>
