@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface OrderRepository extends JpaRepository<Order, Long> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    Optional<Order> findLockedById(Long id);
+
     Optional<Order> findByOrderCode(String orderCode);
 
     Optional<Order> findByUser_IdAndRequestKey(Long userId, String requestKey);

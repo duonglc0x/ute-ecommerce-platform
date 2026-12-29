@@ -10,6 +10,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ShopOrderRepository extends JpaRepository<ShopOrder, Long> {
 
+    @org.springframework.data.jpa.repository.Lock(jakarta.persistence.LockModeType.PESSIMISTIC_WRITE)
+    List<ShopOrder> findLockedByOrder_IdOrderByIdAsc(Long orderId);
+
     Optional<ShopOrder> findByShopOrderCode(String shopOrderCode);
 
     Optional<ShopOrder> findByOrder_IdAndShop_Id(Long orderId, Long shopId);

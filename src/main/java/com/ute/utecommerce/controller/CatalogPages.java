@@ -49,6 +49,11 @@ public class CatalogPages {
         return "checkout";
     }
 
+    @GetMapping("/payment")
+    public String payment() {
+        return "payment";
+    }
+
     @GetMapping("/order-success")
     String orderSuccess() {
         return "order-success";

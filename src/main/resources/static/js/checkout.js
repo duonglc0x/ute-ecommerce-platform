@@ -1,5 +1,7 @@
 import {cartReady, reloadCart, request, storageKey} from './basket.js';
 
+import {voucherPicker} from './checkout-vouchers.js';
+
 const addressText = a => [a.addressDetail,a.ward,a.district,a.province].filter(Boolean).join(', ');
 const receiver = a => a.receiverName + ' · ' + a.receiverPhone;
 const valid = id => Number.isSafeInteger(id) && id > 0;
@@ -12,6 +14,13 @@ export async function openOrder({el,node,money,empty,media,success}) {
     function summary(data) {
         el('subtotal').textContent = money(data.subtotal);
         el('savings').textContent = money(-data.discountAmount || 0);
+        if (!success) {
+            for (const [id,amount] of [['shop-discount',data.shopDiscount],['platform-discount',data.platformDiscount]]) {
+                el(id).parentElement.hidden = false;
+                el(id).textContent = money(-amount || 0);
+            }
+            el('savings').parentElement.hidden = true;
+        }
         el('fee').textContent = money(data.shippingFee);
         el('total').textContent = money(data.totalAmount);
     }
@@ -43,9 +52,11 @@ export async function openOrder({el,node,money,empty,media,success}) {
             note.setAttribute('aria-label','Ghi chú cho ' + shop.shopName);
             note.value = notes.get(shop.shopId) ?? shop.note;
             note.oninput = () => notes.set(shop.shopId,note.value);
-            block.append(label,note);
+            block.append(label,note,voucher(shop));
+            if (shop.platformDiscount > 0) block.append(node('p','Giảm từ sàn · ' + money(shop.platformDiscount),'sh-note'));
         } else {
             block.append(node('p','Phí giao hàng · ' + money(shop.shippingFee)));
+            if (shop.discountAmount > 0) block.append(node('p','Giảm giá · ' + money(shop.discountAmount)));
             if (shop.note) block.append(node('p',shop.note,'sh-note'));
         }
         block.append(node('p','Tổng của shop · ' + money(shop.totalAmount),'text-end fw-semibold mt-2'));
@@ -68,6 +79,10 @@ export async function openOrder({el,node,money,empty,media,success}) {
             order = await request('customer/orders/' + id);
         } catch (error) {
             return empty(error.status === 404 ? 'Không tìm thấy đơn hàng của bạn.' : error.message,'/account/orders','Đơn hàng của tôi');
+        }
+        if ((order.paymentMethod === 'VIETQR' && order.paymentStatus !== 'SUCCESS') ||
+                order.shops.every(shop => shop.status === 'CANCELLED')) {
+            return location.replace('/account/orders/' + id);
         }
         el('current').textContent = 'Đặt hàng thành công';
         document.title = 'Đặt hàng thành công | UTECommerce';
@@ -96,6 +111,24 @@ export async function openOrder({el,node,money,empty,media,success}) {
     const editor = el('address-form');
     const panel = el('checkout');
     let preview;
+    let addressId;
+    let method = 'COD';
+    let codes = new Map();
+    let stale = false;
+    const drafts = new Map();
+    const picker = voucherPicker({el,node,money,apply:(shopId,code,error) => {
+        if (busy) return;
+        const proposed = new Map(codes);
+        if (code) proposed.set(shopId,code);
+        else proposed.delete(shopId);
+        refresh(addressId,'',proposed,method,error);
+    }});
+    function voucher(shop) {
+        const applied = preview.appliedVouchers.find(v => (v.shopId ?? undefined) === shop?.shopId);
+        return picker(shop,applied,drafts.get(shop?.shopId));
+    }
+    const methods = panel.querySelectorAll('input[name="payment"]');
+    for (const option of methods) option.onchange = () => refresh(addressId,'',codes,option.value);
     let editing;
     let busy = false;
     el('heading').hidden = false;
@@ -106,8 +139,9 @@ export async function openOrder({el,node,money,empty,media,success}) {
         el('addresses').inert = !editor.hidden;
         el('add').disabled = !editor.hidden;
         el('edit').disabled = !editor.hidden || !preview?.address;
-        submit.disabled = busy || !pending && (!preview?.canPlaceOrder || !editor.hidden);
-        submit.textContent = busy ? 'Đang xử lý…' : pending ? 'Gửi lại yêu cầu trước' : 'Đặt hàng COD';
+        submit.disabled = busy || !pending && (stale || !preview?.canPlaceOrder || !editor.hidden);
+        submit.textContent = busy ? 'Đang xử lý…' : pending ? 'Gửi lại yêu cầu trước' :
+            method === 'COD' ? 'Đặt hàng COD' : 'Đặt hàng và quét VietQR';
     }
 
     function edit(address) {
@@ -161,25 +195,53 @@ export async function openOrder({el,node,money,empty,media,success}) {
         } finally { busy = false; controls(); }
     };
 
-    async function refresh(addressId, message = '') {
+    function checkoutBody(address, choices, paymentMethod) {
+        const shops = preview?.shops.map(({shopId,shippingMethod}) =>
+            ({shopId,shippingMethod,note:notes.get(shopId) || '',shopVoucherCode:choices.get(shopId)}));
+        return {cartItemIds:ids,addressId:address,paymentMethod,shops,platformVoucherCode:choices.get(undefined)};
+    }
+
+    async function refresh(address, message = '', choices = codes, paymentMethod = method, feedback) {
         busy = true;
         controls();
         el('status').textContent = 'Đang kiểm tra giá và tồn kho…';
         try {
-            preview = await request('customer/checkout/preview','POST',{cartItemIds:ids,addressId,paymentMethod:'COD'});
+            const body = checkoutBody(address, choices, paymentMethod);
+            const next = await request('customer/checkout/preview','POST',body);
+            drafts.clear();
+            for (const input of panel.querySelectorAll('input[name="voucher"]:not([readonly])')) {
+                drafts.set(Number(input.dataset.scope) || undefined,input.value);
+            }
+            preview = next;
+            codes = choices;
+            method = paymentMethod;
+            addressId = preview.address?.id;
+            stale = false;
             show(preview);
             displayAddresses();
+            el('platform').replaceChildren(voucher());
+            el('qr-choice').hidden = !preview.availablePaymentMethods.includes('VIETQR');
             el('error').textContent = message;
         } catch (error) {
-            preview = null;
             el('status').textContent = '';
-            const problem = error.status === 404 ? 'Địa chỉ hoặc sản phẩm đã thay đổi. Vui lòng chọn lại.' : error.message;
+            const problem = error.status === 404 && !feedback ? 'Địa chỉ hoặc sản phẩm đã thay đổi. Vui lòng chọn lại.' : error.message;
             if (el('layout').hidden) return empty(problem,'/cart','Quay lại giỏ hàng');
+            if (feedback) feedback.textContent = problem;
+            stale = true;
             el('error').textContent = problem;
             const retry = node('button','Tải lại báo giá','sh-button');
-            retry.onclick = () => refresh(addressId);
+            retry.onclick = () => refresh(address);
             el('error').append(retry);
-        } finally { busy = false; controls(); }
+            if (codes.size || method !== 'COD') {
+                const reset = node('button','Gỡ tất cả mã và dùng COD','sh-button');
+                reset.onclick = () => refresh(address,'',new Map(),'COD');
+                el('error').append(reset);
+            }
+        } finally {
+            for (const radio of methods) radio.checked = radio.value === method;
+            busy = false;
+            controls();
+        }
     }
 
     function unresolved() {
@@ -198,14 +260,12 @@ export async function openOrder({el,node,money,empty,media,success}) {
     submit.onclick = async () => {
         if (busy || submit.disabled) return;
         if (!confirm(pending ? 'Gửi lại yêu cầu trước với cùng mã để tránh đặt trùng?' :
-                'Xác nhận đặt hàng COD với tổng tiền ' + money(preview.totalAmount) + '?')) return;
+                'Xác nhận đặt hàng ' + (method === 'COD' ? 'COD' : 'VietQR') + ' với tổng tiền ' + money(preview.totalAmount) + '?')) return;
         busy = true;
         controls();
         try {
             if (!pending) {
-                const shops = preview.shops.map(({shopId,shippingMethod}) =>
-                    ({shopId,shippingMethod,note:notes.get(shopId) || ''}));
-                const body = {cartItemIds:ids,addressId:preview.address.id,paymentMethod:'COD',shops,quote:preview.quote};
+                const body = {...checkoutBody(addressId,codes,method),quote:preview.quote};
                 const attempt = {key:crypto.randomUUID(),body};
                 sessionStorage.setItem(pendingKey,JSON.stringify(attempt));
                 pending = attempt;
@@ -215,6 +275,10 @@ export async function openOrder({el,node,money,empty,media,success}) {
             sessionStorage.removeItem(pendingKey);
             if (JSON.stringify(ids) === JSON.stringify(pending.body.cartItemIds)) sessionStorage.removeItem(selection);
             await reloadCart().catch(() => {}); // The receipt page reloads the header independently.
+            if (result.paymentMethod === 'VIETQR') {
+                return location.replace(result.paymentCode ? '/payment?paymentCode=' + encodeURIComponent(result.paymentCode)
+                    : '/account/orders/' + result.orderId);
+            }
             location.replace('/order-success?orderId=' + result.orderId);
         } catch (error) {
             busy = false;

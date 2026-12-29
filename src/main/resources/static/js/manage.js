@@ -3,12 +3,16 @@ import {byId, esc, money, number, image, field, area, choices, select,
     titleFields, autoSlug, modal, button} from './manage-ui.js';
 import {editProduct, reviewProduct} from './product-editor.js';
 
+import {voucherActions, voucherCells} from './manage-vouchers.js';
+
 const screens = {
     products: ['Sản phẩm', 'Quản lý sản phẩm và biến thể của cửa hàng.', 'Thêm sản phẩm', 'SELLER'],
     inventory: ['Tồn kho', 'Theo dõi số lượng khả dụng và lịch sử nhập xuất theo SKU.', null, 'SELLER'],
     categories: ['Danh mục', 'Sắp xếp danh mục theo cấp và quản lý hiển thị trên sàn.', 'Thêm danh mục', 'ADMIN'],
     brands: ['Thương hiệu', 'Quản lý tên, hình ảnh và trạng thái thương hiệu.', 'Thêm thương hiệu', 'ADMIN'],
     attributes: ['Thuộc tính', 'Thiết lập các lựa chọn cho biến thể sản phẩm.', 'Thêm thuộc tính', 'ADMIN'],
+    vouchers: ['Mã giảm giá toàn sàn','Tạo chương trình ưu đãi do sàn tài trợ.', 'Tạo mã giảm giá', 'ADMIN'],
+    shopVouchers: ['Mã giảm giá cửa hàng','Quản lý ưu đãi cho sản phẩm của cửa hàng.', 'Tạo mã giảm giá', 'SELLER'],
     review: ['Duyệt sản phẩm', 'Kiểm tra nội dung trước khi sản phẩm xuất hiện trên sàn.', null, 'ADMIN']
 };
 const states = {
@@ -18,7 +22,9 @@ const states = {
 const filters = byId('filters');
 const results = byId('results');
 const login = byId('login');
-const urls = { products:'/seller/products', review:'/admin/products', inventory:'/seller/inventory' };
+const voucherTab = key => key === 'vouchers' || key === 'shopVouchers';
+const urls = { vouchers:'/admin/vouchers', shopVouchers:'/seller/vouchers',
+    products:'/seller/products', review:'/admin/products', inventory:'/seller/inventory' };
 let token = sessionStorage.getItem('ute-access');
 let current, page, data, records;
 let revision = 0;
@@ -131,8 +137,8 @@ function openScreen(key) {
     byId('new-item').hidden = !add;
     byId('new-item').innerHTML = icon('add') + (add || '');
     filters.reset();
-    filters.elements.q.placeholder = urls[key] ? 'Tìm tên sản phẩm hoặc SKU' : 'Tìm tên hoặc mã';
-    const statuses = key === 'products' ? ['DRAFT','ACTIVE','INACTIVE']
+    filters.elements.q.placeholder = voucherTab(key) ? 'Tìm mã giảm giá' : urls[key] ? 'Tìm tên sản phẩm hoặc SKU' : 'Tìm tên hoặc mã';
+    const statuses = voucherTab(key) ? ['ACTIVE','INACTIVE'] : key === 'products' ? ['DRAFT','ACTIVE','INACTIVE']
         : key === 'review' ? ['PENDING','APPROVED','REJECTED'] : [];
     filters.elements.status.hidden = !statuses.length;
     filters.elements.status.innerHTML = choices([['','Tất cả trạng thái'],...statuses.map(s => [s,states[s][0]])], '');
@@ -143,7 +149,9 @@ const badge = key => `<span class="tag ${states[key][1]}">${states[key][0]}</spa
 const item = (record, title, detail) => `<div class="item">${image(record.imageUrl)}
     <div><strong>${esc(title)}</strong><span class="sub">${esc(detail)}</span></div></div>`;
 const actions = (...buttons) => `<div class="actions">${buttons.join('')}</div>`;
+const voucherColumns = ['Mã giảm giá','Ưu đãi','Đã dùng','Trạng thái','Thao tác'];
 const columns = {
+    vouchers: voucherColumns, shopVouchers: voucherColumns,
     products: ['Sản phẩm','Giá từ','Khả dụng','Trạng thái','Thao tác'],
     review: ['Sản phẩm','Giá từ','Khả dụng','Trạng thái','Thao tác'],
     inventory: ['Sản phẩm / SKU','Tồn kho','Đang giữ','Khả dụng','Thao tác'],
@@ -156,6 +164,9 @@ function cells(row) {
     const edit = button('edit','Sửa');
     const remove = button('delete','Xóa','danger');
     switch (current) {
+        case 'vouchers':
+        case 'shopVouchers':
+            return voucherCells(row,badge,actions);
         case 'inventory':
             return [item(row,row.productName,[row.sku,row.name].filter(Boolean).join(' · ')),
                 row.stockQuantity,row.reservedQuantity,
@@ -179,7 +190,7 @@ function cells(row) {
 }
 
 function pager(total, pages, index) {
-    return `<div class="pager"><span>${total} kết quả · Trang ${index + 1}/${pages}</span>
+    return `<div class="pager"><span>${total == null ? '' : total + ' kết quả · '}Trang ${index + 1}/${pages}</span>
         <div class="d-flex gap-2">${index > 0 ? button('prev','Trước') : ''}
         ${index + 1 < pages ? button('next','Sau') : ''}</div></div>`;
 }
@@ -300,6 +311,9 @@ async function run(action,row) {
     const key = current;
     const base = urls[key] || '/admin/' + key;
     const path = base + (row ? '/' + row.id : '');
+    if (voucherTab(key)) {
+        return voucherActions({action,row,path,api,persist,pager,current:() => current === key && !!token});
+    }
     if (action === 'delete') {
         const text = key === 'products' ? 'Sản phẩm sẽ bị ẩn khỏi sàn. Lịch sử kho vẫn được lưu.' : 'Thao tác này không thể hoàn tác.';
         return modal('Xóa “' + row.name + '”?','<p>' + text + '</p>','Xóa',() => persist(path,'DELETE'));

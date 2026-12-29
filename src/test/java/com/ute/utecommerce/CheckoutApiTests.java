@@ -32,7 +32,9 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = "spring.datasource.url=jdbc:h2:mem:checkout;MODE=MySQL;NON_KEYWORDS=VALUE,KEY")
+@SpringBootTest(properties = {"spring.datasource.url=jdbc:h2:mem:checkout;MODE=MySQL;NON_KEYWORDS=VALUE,KEY",
+        "payment.bank-bin=970415", "payment.bank-account-no=000000000000", "payment.bank-account-name=TEST",
+        "payment.casso-checksum-key=local-test", "payment.expiry-delay-ms=600000"})
 @AutoConfigureMockMvc
 class CheckoutApiTests {
     private static final String PREVIEW = "/api/customer/checkout/preview";
@@ -47,6 +49,7 @@ class CheckoutApiTests {
     @Autowired CheckoutService checkout;
     @Autowired OrderService orders;
     @Autowired PaymentRepository payments;
+    @Autowired PaymentService paymentService;
     @Autowired ProductVariantRepository variants;
     private Long buyer, other, address, first, second, third;
     private ProductVariant red, blue, bag;
@@ -306,5 +309,203 @@ class CheckoutApiTests {
         } catch (ResponseStatusException e) {
             return e.getStatusCode().value();
         }
+    }
+
+    private String voucher(Long shopId, Integer limit) {
+        String code = "TEST" + key().substring(0,8).toUpperCase(Locale.ROOT);
+        sql.update("""
+            insert into vouchers(shop_id,code,name,voucher_type,discount_type,discount_value,min_order_value,
+              usage_limit,per_user_limit,start_at,end_at,status)
+            values (?,?,?,?,'PERCENT',10,0,?,1,?,?,'ACTIVE')
+            """,shopId,code,code,shopId == null ? "PLATFORM" : "SHOP",limit,
+                java.time.LocalDateTime.of(2020,1,1,0,0), java.time.LocalDateTime.of(2100,1,1,0,0));
+        return code;
+    }
+
+    private Request priced(Long actor, String method, List<Long> ids, String platform, List<Choice> choices) {
+        var preview = checkout.preview(actor,new Request(ids,null,method,choices,null,platform));
+        return new Request(ids,preview.address().id(),method,choices,preview.quote(),platform);
+    }
+
+    private int count(String query, Object... params) {
+        return sql.queryForObject(query,Integer.class,params);
+    }
+
+    @Test
+    void stackedDiscountsCommissionAndPartialCod() throws Exception {
+        var shopId = red.getProduct().getShop().getId();
+        String shop = voucher(shopId, null), platform = voucher(null,null);
+        sql.update("insert into commission_configs(shop_id,rate,effective_from,created_at) values (?,10,'2020-01-01',CURRENT_TIMESTAMP)",shopId);
+        var choices = List.of(new Choice(shopId,"STANDARD","note"," " + shop.toLowerCase(Locale.ROOT) + " "));
+        var request = priced(buyer,"COD",List.of(first,third),platform,choices);
+        assertThat(request.quote()).isNotEqualTo(confirmed(buyer,first,third).quote());
+        assertThat(count("select count(*) from voucher_usages where user_id=?",buyer)).isZero();
+        String attempt = key();
+        var result = orders.createOrder(buyer,request,attempt);
+        assertThat(result.totalAmount()).isEqualByComparingTo("492000");
+        assertThat(orders.createOrder(buyer,request,attempt).replayed()).isTrue();
+        assertThat(count("select count(*) from voucher_usages where order_id=?",result.orderId())).isEqualTo(2);
+        assertThat(count("""
+            select count(*) from shop_orders where order_id=? and shop_id=? and shop_discount=20000
+              and platform_discount=18000 and commission_amount=18000 and seller_revenue=162000
+            """,result.orderId(),shopId)).isOne();
+        var parcels = sql.queryForList("select id from shop_orders where order_id=? order by total_amount",Long.class,result.orderId());
+        String base = "/api/admin/orders/" + result.orderId() + "/parcels/";
+        var admin = authentication(UsernamePasswordAuthenticationToken.authenticated(other,null,
+                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+        String url = base + parcels.getFirst() + "/cod";
+        var cash = "{\"amount\":192000}";
+        mvc.perform(post(url).with(actor(buyer)).contentType("application/json").content(cash)).andExpect(status().isForbidden());
+        mvc.perform(post(url).with(admin).contentType("application/json").content(cash)).andExpect(status().isConflict());
+        sql.update("update shop_orders set status='DELIVERED' where order_id=?",result.orderId());
+        mvc.perform(post(url).with(admin).contentType("application/json").content(cash)).andExpect(status().isNoContent());
+        mvc.perform(post(url).with(admin).contentType("application/json").content(cash)).andExpect(status().isConflict());
+        var partial = paymentService.view(buyer,result.orderId(),null,false);
+        assertThat(partial.status()).isEqualTo(PaymentStatus.PENDING);
+        assertThat(partial.collected()).isEqualByComparingTo("192000");
+        assertThat(partial.amount()).isEqualByComparingTo("492000");
+        mvc.perform(post(base+parcels.getLast()+"/cod").with(admin).contentType("application/json")
+                .content("{\"amount\":300000}")).andExpect(status().isNoContent());
+        mvc.perform(get(ORDERS+"/"+result.orderId()+"/payment").with(actor(other))).andExpect(status().isNotFound());
+        var paid = paymentService.view(buyer,result.orderId(),null,false);
+        assertThat(paid.transactions()).hasSize(1);
+        assertThat(paid.receipts()).hasSize(2);
+        assertThat(paid.status()).isEqualTo(PaymentStatus.SUCCESS);
+        assertThat(paid.paidAt()).isNotNull();
+        assertThat(accounts.detail(buyer,result.orderId()).paymentStatus()).isEqualTo("SUCCESS");
+        assertThat(variants.findById(red.getId()).orElseThrow().getStockQuantity()).isEqualTo(3);
+    }
+
+    @Test
+    void cancelledParcelDoesNotRequireCod() throws Exception {
+        var id = orders.createOrder(buyer,confirmed(buyer,first,third),key()).orderId();
+        var parcels = sql.queryForList("select id from shop_orders where order_id=? order by total_amount",Long.class,id);
+        var admin = authentication(UsernamePasswordAuthenticationToken.authenticated(other,null,
+                List.of(new SimpleGrantedAuthority("ROLE_ADMIN"))));
+        sql.update("update shop_orders set status='DELIVERED' where id=?",parcels.getFirst());
+        mvc.perform(post("/api/admin/orders/"+id+"/parcels/"+parcels.getFirst()+"/cod").with(admin)
+                .contentType("application/json").content("{\"amount\":230000}")).andExpect(status().isNoContent());
+        tx.executeWithoutResult(t -> {
+            sql.update("update shop_orders set status='CANCELLED' where id=?",parcels.getLast());
+            paymentService.afterCodCancellation(id);
+            paymentService.afterCodCancellation(id);
+        });
+        var paid = paymentService.view(buyer,id,null,false);
+        assertThat(paid.amount()).isEqualByComparingTo("230000");
+        assertThat(paid.status()).isEqualTo(PaymentStatus.SUCCESS);
+        assertThat(paid.receipts()).hasSize(1);
+    }
+
+    @Test
+    void lastVoucherUnderContentionWithDifferentSkus() throws Exception {
+        String code = voucher(null,1);
+        address(other);
+        var x = priced(buyer,"COD",List.of(first),code,null);
+        var y = priced(other,"COD",List.of(add(other,blue,1)),code,null);
+        var gate = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> placeTogether(gate,buyer,x,key()));
+            var b = pool.submit(() -> placeTogether(gate,other,y,key()));
+            assertThat(List.of(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS))).containsExactlyInAnyOrder(201,409);
+        }
+        assertThat(count("select count(*) from voucher_usages u join vouchers v on v.id=u.voucher_id where v.code=?",code)).isOne();
+    }
+
+    @Test
+    void voucherRollsBackWhenPaymentFails() {
+        String code = voucher(null,1);
+        var body = priced(buyer,"COD",List.of(first),code,null);
+        sql.execute("alter table payments add constraint test_discount_failure check(amount<>210000 or id<="
+                + count("select coalesce(max(id),0) from payments") + ")");
+        try {
+            assertThatThrownBy(() -> orders.createOrder(buyer,body,key()))
+                    .isInstanceOf(org.springframework.dao.DataIntegrityViolationException.class);
+        } finally {
+            sql.execute("alter table payments drop constraint test_discount_failure");
+        }
+        assertThat(count("select count(*) from voucher_usages where user_id=?",buyer)).isZero();
+        assertThat(variants.findById(red.getId()).orElseThrow().getStockQuantity()).isEqualTo(5);
+        assertThat(carts.get(buyer).totalQuantity()).isEqualTo(4);
+    }
+
+    private int notifyBank(String code, int amount, long event, String account) throws Exception {
+        var payload = "{\"data\":{\"accountNumber\":\"" + account + "\",\"amount\":" + amount
+                + ",\"description\":\"Thanh toan " + code + "\",\"id\":" + event + "},\"error\":0}";
+        var mac = javax.crypto.Mac.getInstance("HmacSHA512");
+        mac.init(new javax.crypto.spec.SecretKeySpec("local-test".getBytes(),"HmacSHA512"));
+        String t = Long.toString(System.currentTimeMillis());
+        String sign = HexFormat.of().formatHex(mac.doFinal((t + "." + payload).getBytes(java.nio.charset.StandardCharsets.UTF_8)));
+        return mvc.perform(post("/api/payment/casso/webhook").contentType("application/json").content(payload)
+                .header("X-Casso-Signature","t="+t+",v1="+sign)).andReturn().getResponse().getStatus();
+    }
+
+    @Test
+    void signedQrCallbackChecksAccountAmountAndConcurrency() throws Exception {
+        var request = priced(buyer,"VIETQR",List.of(first),voucher(null,1),null);
+        var attempt = key();
+        var order = orders.createOrder(buyer,request,attempt);
+        String code = order.paymentCode();
+        assertThat(orders.createOrder(buyer,request,attempt).paymentCode()).isEqualTo(code);
+        var view = paymentService.view(buyer,null,code,true);
+        assertThat(view.canPay()).isTrue();
+        assertThat(view.qrUrl()).contains("amount=210000","addInfo="+code);
+        mvc.perform(get("/api/customer/payments/"+code+"/qr").with(actor(other))).andExpect(status().isNotFound());
+        mvc.perform(post("/api/payment/casso/webhook").contentType("application/json").content("{}")
+                .header("X-Casso-Signature","t=123,v1="+"1".repeat(128))).andExpect(status().isUnauthorized());
+        assertThat(notifyBank(code,209999,100,"000000000000")).isEqualTo(200);
+        assertThat(notifyBank(code,210000,101,"123456789")).isEqualTo(200);
+        assertThat(notifyBank("UTE"+"F".repeat(20),210000,102,"000000000000")).isEqualTo(200);
+        assertThat(notifyBank(code,-210000,103,"000000000000")).isEqualTo(200);
+        assertThat(paymentService.view(buyer,null,code,false).status()).isEqualTo(PaymentStatus.PENDING);
+        var gate = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            Callable<Integer> callback = () -> {
+                gate.await(5,TimeUnit.SECONDS);
+                return notifyBank(code,210000,104,"000000000000");
+            };
+            var a = pool.submit(callback);
+            var b = pool.submit(callback);
+            assertThat(List.of(a.get(15,TimeUnit.SECONDS),b.get(15,TimeUnit.SECONDS))).containsExactly(200,200);
+        }
+        assertThat(notifyBank(code,210000,104,"000000000000")).isEqualTo(200);
+        assertThat(notifyBank(code,210000,105,"000000000000")).isEqualTo(200);
+        assertThat(count("select count(*) from casso_events where payment_code=? and outcome='SUCCESS'",code)).isOne();
+        assertThat(count("select count(*) from payment_sessions where session_code=? and status='SUCCESS'",code)).isOne();
+        sql.update("update payment_sessions set expires_at='2001-01-01' where session_code=?",code);
+        paymentService.expire(code);
+        var paid = paymentService.view(buyer,null,code,true);
+        assertThat(paid.status()).isEqualTo(PaymentStatus.SUCCESS);
+        assertThat(paid.qrUrl()).isNull();
+        assertThat(paid.paidAt()).isNotNull();
+        assertThat(variants.findById(red.getId()).orElseThrow().getStockQuantity()).isEqualTo(3);
+    }
+
+    @Test
+    void lateWebhookRacingExpiryRestoresInventoryAndVoucherOnce() throws Exception {
+        var order = orders.createOrder(buyer,priced(buyer,"VIETQR",List.of(first,third),voucher(null,1),null),key());
+        String code = order.paymentCode();
+        sql.update("update payment_sessions set expires_at='2001-01-01' where session_code=?",code);
+        var gate = new CyclicBarrier(2);
+        try (var pool = Executors.newFixedThreadPool(2)) {
+            var a = pool.submit(() -> {
+                gate.await(5,TimeUnit.SECONDS);
+                paymentService.expire(code);
+                return true;
+            });
+            var b = pool.submit(() -> {
+                gate.await(5,TimeUnit.SECONDS);
+                return notifyBank(code,510000,200,"000000000000");
+            });
+            assertThat(a.get(15,TimeUnit.SECONDS)).isTrue();
+            assertThat(b.get(15,TimeUnit.SECONDS)).isEqualTo(200);
+        }
+        paymentService.expire(code);
+        assertThat(count("select count(*) from casso_events where payment_code=? and outcome='LATE'",code)).isOne();
+        assertThat(paymentService.view(buyer,null,code,true).status()).isEqualTo(PaymentStatus.CANCELLED);
+        assertThat(count("select count(*) from voucher_usages where order_id=? and status='RELEASED'",order.orderId())).isOne();
+        assertThat(count("select count(*) from shop_orders where order_id=? and status='CANCELLED'",order.orderId())).isEqualTo(2);
+        assertThat(variants.findById(red.getId()).orElseThrow().getStockQuantity()).isEqualTo(5);
+        assertThat(variants.findById(bag.getId()).orElseThrow().getStockQuantity()).isEqualTo(5);
+        assertThat(count("select count(*) from inventory_transactions where variant_id=? and transaction_type='QR_EXPIRED'",red.getId())).isOne();
     }
 }

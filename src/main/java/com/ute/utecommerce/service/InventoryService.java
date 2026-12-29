@@ -72,7 +72,12 @@ public class InventoryService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void sale(OrderItem line, Long actor) {
-        recordChange(line.getVariant(), -line.getQuantity(), actor, "SALE", "Đặt hàng COD", line);
+        recordChange(line.getVariant(), -line.getQuantity(), actor, "SALE", "Đặt hàng " + line.getShopOrder().getOrder().getPaymentMethod(), line);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void restoreExpired(OrderItem line) {
+        recordChange(line.getVariant(), line.getQuantity(), null, "QR_EXPIRED", "Hết hạn thanh toán VietQR", line);
     }
 
     private void recordChange(ProductVariant variant, int delta, Long actor, String type, String note, OrderItem line) {
@@ -88,7 +93,7 @@ public class InventoryService {
         InventoryTransaction entry = new InventoryTransaction();
         entry.setVariant(variant);
         entry.setOrderItem(line);
-        entry.setCreatedBy(users.getReferenceById(actor));
+        if (actor != null) entry.setCreatedBy(users.getReferenceById(actor));
         entry.setTransactionType(type);
         entry.setStockBefore(before);
         entry.setQuantityDelta(delta);

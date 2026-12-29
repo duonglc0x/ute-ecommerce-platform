@@ -212,17 +212,18 @@ async function users() {
 async function promotions() {
     const data = await get('promotions',{q:term,page});
     const rows = data.items.map(v => {
-        const state = v.status !== 'ACTIVE' ? v.status : new Date(v.start) > new Date() ? 'UPCOMING'
-            : new Date(v.end) <= new Date() ? 'EXPIRED' : 'ACTIVE';
+        const state = v.status !== 'ACTIVE' ? v.status : new Date(v.start + 'Z') > new Date() ? 'UPCOMING'
+            : new Date(v.end + 'Z') <= new Date() ? 'EXPIRED' : 'ACTIVE';
         return [
             `<b>${escapeText(v.code)}</b><small>${escapeText(v.shop || 'Toàn sàn')}</small>`,
             escapeText(v.name), (v.type === 'PERCENT' ? count(v.amount) + '%' : money(v.amount))
                 + (v.maximum == null ? '' : `<small>Tối đa ${money(v.maximum)}</small>`),
             money(v.minimum),count(v.uses) + ' / ' + (v.limit ?? '∞'),
-            date(v.start) + '<small>đến ' + date(v.end) + '</small>',pill(state)
+            date(v.start + 'Z') + '<small>đến ' + date(v.end + 'Z') + '</small>',pill(state)
         ];
     });
-    return `<section class="panel">${filter('Mã voucher hoặc tên chương trình')}
+    return `<section class="panel"><a href="/manage#vouchers" class="d-inline-block mb-3 fw-semibold">Quản lý mã giảm giá toàn sàn →</a>
+        ${filter('Mã voucher hoặc tên chương trình')}
         ${table(['Mã voucher','Chương trình','Mức giảm','Đơn tối thiểu','Lượt dùng','Thời gian','Trạng thái'],rows)}
         ${pager(data)}</section>`;
 }

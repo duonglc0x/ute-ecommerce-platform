@@ -32,8 +32,16 @@
                 <div id="sh-packages" class="sh-stack"></div>
             </section>
             <section class="sh-panel sh-pad">
-                <h2><span class="sh-step">3</span>Thanh toán</h2>
+                <h2><span class="sh-step">3</span>Mã giảm giá toàn sàn</h2>
+                <div id="sh-platform"></div>
+            </section>
+            <section class="sh-panel sh-pad">
+                <h2><span class="sh-step">4</span>Thanh toán</h2>
                 <label class="sh-choice"><input type="radio" name="payment" value="COD" checked>Thanh toán khi nhận hàng (COD)</label>
+                <label class="sh-choice" id="sh-qr-choice" hidden>
+                    <input type="radio" name="payment" value="VIETQR">
+                    <span>Chuyển khoản VietQR<small>Quét một mã cho tất cả cửa hàng sau khi đặt đơn.</small></span>
+                </label>
             </section>
         </div>
         <aside th:replace="~{fragments/shopping :: summary(~{::actions})}">
@@ -43,6 +51,13 @@
             </th:block>
         </aside>
     </div>
+    <dialog class="sh-vouchers sh-panel sh-pad" aria-labelledby="sh-offers-title" id="sh-offers">
+        <div class="d-flex align-items-center justify-content-between gap-3 mb-3">
+            <h2 id="sh-offers-title" class="m-0"></h2>
+            <form method="dialog"><button>Đóng</button></form>
+        </div>
+        <div class="sh-stack" id="sh-options" aria-live="polite"></div>
+    </dialog>
 </main>
 <footer th:replace="~{fragments/footer :: footer}"></footer>
 </body>

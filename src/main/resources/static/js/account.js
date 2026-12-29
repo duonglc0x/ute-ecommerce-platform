@@ -18,6 +18,8 @@ const paymentNames = {
     PENDING:'Chờ thanh toán', SUCCESS:'Đã thanh toán', PAID:'Đã thanh toán', FAILED:'Thanh toán thất bại',
     CANCELLED:'Đã hủy', PARTIALLY_REFUNDED:'Hoàn tiền một phần', REFUNDED:'Đã hoàn tiền'
 };
+const paymentMethodName = method => method === 'COD' ? 'Thanh toán khi nhận hàng' :
+    method === 'VIETQR' ? 'Chuyển khoản VietQR' : escape(method);
 const escape = text => String(text ?? '').replace(/[&<>"']/g, ch => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
 })[ch]);
@@ -245,6 +247,7 @@ function parcelCard(parcel, detail = false) {
             <strong class="ac-price">${currency(item.totalPrice)}</strong>
         </div>`).join('')}
         ${detail ? `<div class="ac-row"><span>Phí giao hàng · ${currency(parcel.shippingFee)}</span>
+            ${parcel.discountAmount ? '<span>Giảm giá · ' + currency(parcel.discountAmount) + '</span>' : ''}
             <strong>Tổng của shop · ${currency(parcel.totalAmount)}</strong></div>
             ${parcel.note ? '<p>Ghi chú · ' + escape(parcel.note) + '</p>' : ''}
             <ol class="border-start ps-4 mb-0">${parcel.history.map(event => `<li>
@@ -262,6 +265,7 @@ async function orders() {
     const rows = await api(customer + '/orders?' + filter);
     const cards = rows.items.map(order => `<article class="ac-card ac-pad ac-stack">
         <div class="ac-row"><strong>Mã đơn · ${escape(order.orderCode)}</strong><span>${date(order.createdAt)}</span></div>
+        <p>${paymentMethodName(order.paymentMethod)} · ${escape(paymentNames[order.paymentStatus] || order.paymentStatus)}</p>
         ${order.shops.map(s => parcelCard(s)).join('')}
         <div class="ac-row ac-border"><strong>Tổng tiền · <span class="ac-price">${currency(order.totalAmount)}</span></strong>
             <a href="/account/orders/${order.id}" class="ac-btn ac-gold">Xem chi tiết</a></div>
@@ -276,10 +280,27 @@ async function orders() {
     </div>${cards || empty(q || status ? 'Không tìm thấy đơn hàng phù hợp' : 'Bạn chưa có đơn hàng nào',true)}${pager(rows.totalPages)}`;
 }
 
+function paymentHistory(info) {
+    if (!info) return '<p role="status">Chưa tải được lịch sử giao dịch. Hãy thử tải lại trang.</p>';
+    const payments = info.transactions.map(tx => `<div class="ac-stack ac-border">
+        <strong>${escape(tx.paymentCode)}</strong>
+        <p>${paymentMethodName(tx.method)} · ${currency(tx.amount)} · ${escape(paymentNames[tx.status] || tx.status)}</p>
+        ${tx.paidAt ? '<p>Thu tiền lúc ' + date(tx.paidAt + 'Z') + '</p>' : ''}
+    </div>`).join('');
+    const receipts = info.receipts.map(receipt => `<div class="ac-row ac-border">
+        <strong>Đã thu đơn cửa hàng #${receipt.shopOrderId}</strong>
+        <span>${currency(receipt.amount)} · ${date(receipt.collectedAt + 'Z')}</span>
+    </div>`).join('');
+    return `<details><summary>Lịch sử giao dịch</summary>
+        ${payments || '<p>Chưa có giao dịch.</p>'}${receipts}</details>`;
+}
+
 async function detail() {
     heading('Chi tiết đơn hàng','');
     const order = await api(customer + '/orders/' + path.split('/').at(-1));
-    const {delivery,paymentStatus,paymentMethod} = order;
+    const {delivery,paymentMethod} = order;
+    const info = await api(customer + '/orders/' + order.id + '/payment').catch(() => null);
+    const paymentStatus = info?.status || order.paymentStatus;
     heading('Chi tiết đơn hàng #' + order.orderCode, 'Đặt ngày ' + date(order.createdAt));
     content.innerHTML = `<a href="/account/orders">← Quay lại đơn hàng</a>
         <div class="ac-two">
@@ -288,8 +309,14 @@ async function detail() {
                 <p>${escape(fullAddress(delivery))}</p>
             </div>
             <div class="ac-card ac-pad ac-stack"><h2>Thanh toán</h2>
-                <strong>${paymentMethod === 'COD' ? 'Thanh toán khi nhận hàng' : escape(paymentMethod)}</strong>
+                <strong>${paymentMethodName(paymentMethod)}</strong>
                 <p>${escape(paymentNames[paymentStatus] || paymentStatus)}</p>
+                ${paymentMethod === 'COD' && info ? '<p>Đã thu · ' + currency(info.collected) + '</p>' : ''}
+                ${paymentMethod === 'VIETQR' && info?.canPay ?
+                    '<a class="ac-btn ac-gold" href="/payment?paymentCode=' + encodeURIComponent(info.paymentCode) + '">Tiếp tục thanh toán</a>' : ''}
+                ${paymentMethod === 'VIETQR' && paymentStatus === 'PENDING' && info && !info.canPay ?
+                    '<p>Phiên QR không còn khả dụng. Vui lòng không chuyển khoản.</p>' : ''}
+                ${paymentHistory(info)}
             </div>
         </div>
         ${order.shops.map(s => `<div class="ac-card ac-pad">${parcelCard(s,true)}</div>`).join('')}
@@ -298,6 +325,7 @@ async function detail() {
             <div class="ac-row">Phí vận chuyển <strong>${currency(order.shippingFee)}</strong></div>
             <div class="ac-row">Giảm giá <strong>− ${currency(order.discountAmount)}</strong></div>
             <div class="ac-row ac-border"><b>Tổng thanh toán</b><strong class="ac-price">${currency(order.totalAmount)}</strong></div>
+            ${info && info.amount !== order.totalAmount ? '<div class="ac-row"><b>Số tiền sau điều chỉnh</b><strong>' + currency(info.amount) + '</strong></div>' : ''}
         </div>`;
 }
 

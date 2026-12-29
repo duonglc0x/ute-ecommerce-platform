@@ -4,6 +4,7 @@ const el = name => document.getElementById('sh-' + name);
 const cart = location.pathname === '/cart';
 const signedIn = !!sessionStorage.getItem('ute-access');
 const checkout = location.pathname === '/checkout';
+const payment = location.pathname === '/payment';
 const success = location.pathname === '/order-success';
 const moneyFormat = new Intl.NumberFormat('vi-VN', {style:'currency', currency:'VND', maximumFractionDigits:2});
 const money = amount => moneyFormat.format(amount);
@@ -245,7 +246,7 @@ function recalculate() {
 }
 
 async function init() {
-    const title = cart ? 'Giỏ hàng' : checkout ? 'Thanh toán' : 'Thông tin đơn hàng';
+    const title = payment ? 'Chuyển khoản VietQR' : cart ? 'Giỏ hàng' : checkout ? 'Thanh toán' : 'Thông tin đơn hàng';
     el('current').textContent = title;
     document.title = title + ' | UTECommerce';
     el('back-cart').hidden = cart;
@@ -254,6 +255,10 @@ async function init() {
     if (user && !user.roles.includes('CUSTOMER')) return empty('Chức năng dành cho khách hàng','/products','Tiếp tục mua sắm');
     if (!cart) {
         if (!user) return empty('Vui lòng đăng nhập để tiếp tục','/login?next=' + encodeURIComponent(location.pathname + location.search),'Đăng nhập');
+        if (payment) {
+            const {openPayment} = await import('./payment.js');
+            return openPayment({el,node,money,empty});
+        }
         const {openOrder} = await import('./checkout.js');
         return openOrder({el,node,money,empty,media,success});
     }
@@ -285,4 +290,4 @@ async function init() {
 window.addEventListener('storage', event => {
     if (cart && !signedIn && event.key === storageKey('cart')) location.reload();
 });
-init().catch(error => empty(error.message || 'Chưa thể tải dữ liệu mua sắm',location.pathname,'Thử lại'));
+init().catch(error => empty(error.message || 'Chưa thể tải dữ liệu mua sắm',location.pathname + location.search,'Thử lại'));

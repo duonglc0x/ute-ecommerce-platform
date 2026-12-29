@@ -27,7 +27,8 @@ public class OrderService {
     private final ShopOrderRepository shopOrders;
     private final OrderItemRepository lines;
     private final OrderStatusHistoryRepository history;
-    private final PaymentRepository payments;
+    private final PaymentService payments;
+    private final VoucherService vouchers;
     private final CommissionConfigRepository commissions;
     private final InventoryService inventory;
     private final CheckoutService checkout;
@@ -58,13 +59,15 @@ public class OrderService {
         var locked = variants.lockForCheckout(skuIds).stream()
                 .collect(Collectors.toMap(ProductVariant::getId, v -> v));
         if (locked.size() != skuIds.size()) throw CheckoutService.missingItems();
-        var preview = checkout.preview(actor, request);
+        var calculation = checkout.calculate(actor, request, true);
+        var preview = calculation.preview();
         if (!request.quote().equals(preview.quote())) {
-            throw new ResponseStatusException(CONFLICT, "Giá, số lượng hoặc địa chỉ đã thay đổi. Vui lòng xem lại và xác nhận.");
+            throw new ResponseStatusException(CONFLICT, "Giá, mã giảm, phương thức thanh toán, số lượng hoặc địa chỉ đã thay đổi. Vui lòng xem lại và xác nhận.");
         }
 
         var rates = commissions.active(preview.shops().stream().map(Group::shopId).toList(), TokenService.now());
-        var order = saveOrder(buyer, preview, key, hash);
+        var order = saveOrder(buyer, preview, key, hash, request.paymentMethod());
+        var parcels = new ArrayList<ShopOrder>();
         for (var group : preview.shops()) {
             var shop = locked.get(group.items().getFirst().variantId()).getProduct().getShop();
             var parcel = new ShopOrder();
@@ -74,19 +77,22 @@ public class OrderService {
             parcel.setNote(group.note());
             parcel.setSubtotal(group.subtotal());
             parcel.setShippingFee(group.shippingFee());
+            parcel.setShopDiscount(group.shopDiscount());
+            parcel.setPlatformDiscount(group.platformDiscount());
             parcel.setTotalAmount(group.totalAmount());
-            parcel.setSellerRevenue(group.subtotal());
-            shopOrders.save(parcel);
+            parcel.setSellerRevenue(group.subtotal().subtract(group.shopDiscount()));
+            parcels.add(shopOrders.save(parcel));
             BigDecimal commission = BigDecimal.ZERO;
             for (var item : group.items()) {
                 var sku = locked.get(item.variantId());
                 var rate = rateFor(rates, group.shopId(), sku.getProduct().getCategory().getId());
-                var line = saveItem(parcel, sku, item, rate);
+                var line = saveItem(parcel, sku, item, rate,
+                        calculation.lineDiscounts().getOrDefault(item.cartItemId(), BigDecimal.ZERO));
                 inventory.sale(line, actor);
                 commission = commission.add(line.getCommissionAmount());
             }
             parcel.setCommissionAmount(commission);
-            parcel.setSellerRevenue(group.subtotal().subtract(commission));
+            parcel.setSellerRevenue(group.subtotal().subtract(group.shopDiscount()).subtract(commission));
             var event = new OrderStatusHistory();
             event.setShopOrder(parcel);
             event.setChangedBy(buyer);
@@ -94,18 +100,14 @@ public class OrderService {
             event.setNote("Khách hàng đặt hàng thành công");
             history.save(event);
         }
-        var payment = new Payment();
-        payment.setOrder(order);
-        payment.setTransactionCode(code("PAY"));
-        payment.setMethod(order.getPaymentMethod());
-        payment.setAmount(order.getTotalAmount());
-        payments.save(payment);
+        vouchers.recordUsages(order, parcels, preview.appliedVouchers());
+        payments.open(order);
         if (cartItems.deleteSelected(cart.getId(), ids) != ids.size()) throw CheckoutService.missingItems();
         cart.setUpdatedAt(TokenService.now());
         return result(order, false);
     }
 
-    private Order saveOrder(User buyer, Preview preview, String key, String hash) {
+    private Order saveOrder(User buyer, Preview preview, String key, String hash, String method) {
         var address = preview.address();
         var order = new Order();
         order.setUser(buyer);
@@ -121,11 +123,12 @@ public class OrderService {
         order.setSubtotal(preview.subtotal());
         order.setShippingFee(preview.shippingFee());
         order.setTotalAmount(preview.totalAmount());
-        order.setPaymentMethod("COD");
+        order.setPaymentMethod(method);
+        order.setDiscountAmount(preview.discountAmount());
         return orders.save(order);
     }
 
-    private OrderItem saveItem(ShopOrder parcel, ProductVariant sku, Item item, BigDecimal rate) {
+    private OrderItem saveItem(ShopOrder parcel, ProductVariant sku, Item item, BigDecimal rate, BigDecimal discount) {
         var line = new OrderItem();
         line.setShopOrder(parcel);
         line.setVariant(sku);
@@ -137,7 +140,7 @@ public class OrderService {
         line.setUnitPrice(item.unitPrice());
         line.setTotalPrice(item.lineTotal());
         line.setCommissionRate(rate);
-        line.setCommissionAmount(item.lineTotal().multiply(rate).movePointLeft(2).setScale(2, RoundingMode.HALF_UP));
+        line.setCommissionAmount(item.lineTotal().subtract(discount).multiply(rate).movePointLeft(2).setScale(2, RoundingMode.HALF_UP));
         return lines.save(line);
     }
 
@@ -152,7 +155,8 @@ public class OrderService {
                 + UUID.randomUUID().toString().replace("-", "").toUpperCase(Locale.ROOT);
     }
 
-    private static Result result(Order order, boolean replayed) {
-        return new Result(order.getId(), order.getOrderCode(), order.getTotalAmount(), replayed);
+    private Result result(Order order, boolean replayed) {
+        return new Result(order.getId(), order.getOrderCode(), order.getTotalAmount(), replayed,
+                payments.code(order.getId()), order.getPaymentMethod());
     }
 }

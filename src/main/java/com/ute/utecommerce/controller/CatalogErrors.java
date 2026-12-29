@@ -13,7 +13,8 @@ import org.springframework.web.method.annotation.MethodArgumentTypeMismatchExcep
 import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice(assignableTypes = {ProductController.class, TaxonomyController.class, InventoryController.class,
-        CartController.class, WishlistController.class, CheckoutController.class, CustomerAccountController.class})
+        CartController.class, WishlistController.class, CheckoutController.class, CustomerAccountController.class,
+        PaymentController.class, VoucherController.class, VoucherManagementController.class})
 public class CatalogErrors {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<?> rejected(ResponseStatusException error) {

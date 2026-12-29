@@ -55,9 +55,11 @@ public class Voucher {
     private Integer perUserLimit = 1;
 
     @Column(name = "start_at", nullable = false, columnDefinition = "DATETIME(6)")
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
     private LocalDateTime startAt;
 
     @Column(name = "end_at", nullable = false, columnDefinition = "DATETIME(6)")
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
     private LocalDateTime endAt;
 
     @Column(name = "status", nullable = false, length = 30)
