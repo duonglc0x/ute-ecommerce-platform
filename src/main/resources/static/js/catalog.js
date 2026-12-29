@@ -2,7 +2,7 @@ const byId = id => document.getElementById(id);
 const productId = location.pathname.match(/^\/products\/(\d+)\/?$/)?.[1];
 const params = new URLSearchParams(location.search);
 import {element, getJson, photo, showPrices, showAvailability, productCard, favoriteControl} from './cards.js';
-import {addToCart} from './basket.js';
+import {addToCart, beginCheckout} from './basket.js';
 import {announce} from './site.js';
 
 function link(text, url) {
@@ -200,21 +200,29 @@ function renderDetail(product, categories, brands, attributes) {
     const message = byId('order-message');
     favoriteControl(byId('save-item'), () => ({
         id:product.id, name:product.name, shopName:product.shopName, variantId:current.id,
+        variantCount:product.variants.length, availableQuantity:current.availableQuantity, originalPrice:current.originalPrice,
         price:current.price, imageUrl:current.imageUrl || product.images[0]?.imageUrl
     }));
     byId('less').onclick = () => quantity.stepDown();
     byId('more').onclick = () => quantity.stepUp();
-    function purchase(immediate) {
-        if (!quantity.reportValidity()) return;
+    let purchasing = false;
+    async function purchase(immediate) {
+        if (purchasing || !quantity.reportValidity()) return;
+        purchasing = true;
+        byId('add').disabled = byId('buy').disabled = true;
         try {
-            addToCart(product,current,quantity.valueAsNumber);
+            const row = await addToCart(product,current,quantity.valueAsNumber);
             message.textContent = '';
-            if (immediate) location.assign('/checkout');
+            if (immediate) beginCheckout([row]);
             else announce('Đã thêm vào giỏ hàng.');
         } catch (error) { message.textContent = error.message; }
+        finally {
+            purchasing = false;
+            byId('add').disabled = byId('buy').disabled = !current.availableQuantity;
+        }
     }
-    byId('add').onclick = () => purchase(false);
-    byId('buy').onclick = () => purchase(true);
+    byId('add').onclick = event => { if (event.detail <= 1) purchase(false); };
+    byId('buy').onclick = event => { if (event.detail <= 1) purchase(true); };
     for (const variant of product.variants) {
         const attrs = variant.attributeValueIds.map(id => values.get(id)).filter(Boolean);
         const label = variant.name || attrs.map(item => item.value).join(' / ') || variant.sku;

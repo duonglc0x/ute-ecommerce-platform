@@ -9,9 +9,11 @@ import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 import org.springframework.web.method.annotation.HandlerMethodValidationException;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 import org.springframework.web.server.ResponseStatusException;
 
-@RestControllerAdvice(assignableTypes = {ProductController.class, TaxonomyController.class, InventoryController.class})
+@RestControllerAdvice(assignableTypes = {ProductController.class, TaxonomyController.class, InventoryController.class,
+        CartController.class, WishlistController.class})
 public class CatalogErrors {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<?> rejected(ResponseStatusException error) {
@@ -26,7 +28,7 @@ public class CatalogErrors {
     }
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HandlerMethodValidationException.class,
-            HttpMessageNotReadableException.class})
+            HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class})
     ResponseEntity<?> invalid() {
         return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng kiểm tra định dạng và giá trị đã nhập."));
     }

@@ -2,18 +2,20 @@
 
 ## Giao diện UTECommerce
 
-Dự án chuyển 33 thiết kế trong [UTECommerce — Web UI/UX Design trên Stitch](https://stitch.withgoogle.com/projects/16128470828203302555) sang Thymeleaf, Bootstrap và JavaScript. Một số màn hình dùng chung mẫu HTML và thay đổi theo đường dẫn, tham số hoặc vai trò. Mở [trang chủ](http://localhost:8080/) sau khi chạy ứng dụng.
+Dự án chuyển 33 thiết kế trong [UTECommerce — Web UI/UX Design trên Stitch](https://stitch.withgoogle.com/projects/16128470828203302555) sang Thymeleaf, Bootstrap và JavaScript. Một số màn hình dùng chung mẫu HTML và thay đổi theo đường dẫn, tham số hoặc vai trò. Mở [trang chủ](http://localhost:8081/) sau khi chạy ứng dụng.
 
 | Khu vực | Đường dẫn | Cách sử dụng |
 |---|---|---|
 | Cửa hàng | `/`, `/products`, `/products/{id}`, `/promotions` | Tìm bằng `?q=...`, xem danh mục bằng `?categoryId=...` và chọn SKU bằng `?variant=...` ở trang chi tiết. Trang khuyến mãi lấy các SKU có giá bán thấp hơn giá gốc. |
 | Thông tin | `/about`, `/contact` | Có thể đặt `SUPPORT_EMAIL` trong `.env` để mở thư soạn sẵn trong ứng dụng email. Nếu chưa đặt, người dùng có thể sao chép nội dung. |
 | Xác thực | `/login`, `/register`, `/verify`, `/forgot-password`, `/reset-password` | Dùng API xác thực hiện có. Đăng ký và khôi phục mật khẩu cần cấu hình SMTP để nhận OTP. |
-| Mua sắm | `/account/wishlist`, `/cart`, `/checkout`, `/order-success` | Giỏ hàng và yêu thích lưu trên trình duyệt, tách riêng khách và từng tài khoản. Giá và tồn kho được kiểm tra lại qua API. |
+| Mua sắm | `/account/wishlist`, `/cart`, `/checkout`, `/order-success` | Khách lưu trên trình duyệt. CUSTOMER lưu [giỏ hàng theo SKU](docs/cart.md) và [yêu thích theo sản phẩm](docs/wishlist.md) trong MySQL. Các dòng hợp lệ được đồng bộ khi đăng nhập. |
 | Tài khoản | `/account`, `/account/addresses`, `/account/orders`, `/account/orders/{id}`, `/account/notifications` | Chỉnh hồ sơ, đổi mật khẩu. CUSTOMER có thể quản lý địa chỉ, tra cứu đơn và đánh dấu thông báo đã đọc. |
 | Người bán | `/manage#products`, `/manage#inventory` | Thêm và sửa sản phẩm trong hộp thoại, quản lý SKU và kho của shop. Thống kê kho tính trên trang kết quả hiện tại. |
 | Quản lý danh mục | `/manage#categories`, `/manage#brands`, `/manage#attributes`, `/manage#review` | ADMIN quản lý danh mục, thương hiệu, thuộc tính và xét duyệt sản phẩm. |
 | Quản trị sàn | `/admin`, `/admin/orders`, `/admin/orders/{id}`, `/admin/users`, `/admin/promotions`, `/admin/reviews`, `/admin/chat`, `/admin/reports` | Các trang này phục vụ tra cứu và báo cáo. Chat chỉ hiển thị các cuộc hội thoại mà quản trị viên là thành viên. |
+
+**Giỏ hàng và yêu thích** dùng JWT hiện có với `/api/customer/cart` và `/api/customer/wishlist`. Thêm cùng SKU sẽ cộng số lượng. Khi đồng bộ, hệ thống lấy số lớn hơn giữa giỏ khách và giỏ tài khoản để có thể gửi lại an toàn. Dòng không đủ hàng vẫn hiển thị và có thể xóa. Trước khi vào checkout, khách cần đăng nhập và chọn dòng hợp lệ. Chỉ các `cartItemId` đã chọn được lưu trong phiên theo tài khoản.
 
 **Đặt hàng thử** dùng mã giảm giá mô phỏng `UTE10` và lưu kết quả trong phiên trình duyệt. Thử đặt hàng không thu tiền, tạo đơn trên máy chủ, trừ kho hay xóa giỏ hàng. Lịch sử đơn và báo cáo chỉ dùng đơn từ cơ sở dữ liệu.
 
@@ -32,15 +34,15 @@ Các trang khách hàng nằm trực tiếp trong [templates](src/main/resources
 
 | Trang | Người sử dụng | Chức năng |
 |---|---|---|
-| [Danh sách sản phẩm](http://localhost:8080/products) | Khách | Tìm theo tên sản phẩm, cửa hàng, thương hiệu hoặc SKU. Lọc danh mục và danh mục con, thương hiệu, khoảng giá, tình trạng còn hàng. Sắp xếp và phân trang. |
+| [Danh sách sản phẩm](http://localhost:8081/products) | Khách | Tìm theo tên sản phẩm, cửa hàng, thương hiệu hoặc SKU. Lọc danh mục và danh mục con, thương hiệu, khoảng giá, tình trạng còn hàng. Sắp xếp và phân trang. |
 | `/products/{id}` | Khách | Xem ảnh, thông số và mô tả. Đổi biến thể để xem giá và số lượng khả dụng. |
-| [Quản lý](http://localhost:8080/manage) | SELLER | Tạo, sửa, ngừng bán hoặc xóa mềm sản phẩm của shop. Quản lý biến thể, nhập xuất và xem lịch sử kho. |
-| [Quản lý](http://localhost:8080/manage) | ADMIN | Quản lý danh mục nhiều cấp và thương hiệu. Tạo thuộc tính, thêm giá trị, duyệt hoặc từ chối sản phẩm. |
+| [Quản lý](http://localhost:8081/manage) | SELLER | Tạo, sửa, ngừng bán hoặc xóa mềm sản phẩm của shop. Quản lý biến thể, nhập xuất và xem lịch sử kho. |
+| [Quản lý](http://localhost:8081/manage) | ADMIN | Quản lý danh mục nhiều cấp và thương hiệu. Tạo thuộc tính, thêm giá trị, duyệt hoặc từ chối sản phẩm. |
 
 ### Chạy cục bộ
 
 1. Dùng Java 21, Maven và cơ sở dữ liệu MySQL dành riêng cho phát triển. Khởi tạo dữ liệu theo [schema](database/utecommerce.sql) trên CSDL trống, sau đó chạy [seed tài khoản](database/seed.sql). Cấu hình các biến trong [.env.example](.env.example) vào tệp `.env` cục bộ. JWT_SECRET cần ít nhất 32 byte UTF-8. Không đưa thông tin xác thực môi trường cá nhân vào Git.
-2. Chạy `mvn spring-boot:run`. Mặc định ứng dụng phục vụ trên cổng 8080. Trang chủ ở `/`, danh sách sản phẩm ở `/products`.
+2. Chạy `mvn spring-boot:run`. Mặc định ứng dụng phục vụ trên cổng 8081. Trang chủ ở `/`, danh sách sản phẩm ở `/products`.
 3. Seed tạo `admin@utecommerce.local`, `seller@utecommerce.local` và `customer@utecommerce.local`, cùng mật khẩu phát triển `Welcome@UTE2026`. Tài khoản bán hàng có sẵn shop ACTIVE. Chỉ dùng các tài khoản này ở môi trường cục bộ; hãy đổi mật khẩu trước khi mở ứng dụng ra ngoài máy phát triển. Quản trị viên có thể cấp quyền qua `PUT /api/admin/users/{id}/roles`. API này thay toàn bộ tập quyền.
 4. Mở `/manage` để đăng nhập. Giao diện sử dụng API tài khoản hiện có và lưu access token trong sessionStorage của tab. Hết phiên cần đăng nhập lại. Đăng xuất sẽ thu hồi các phiên của tài khoản theo API hiện tại.
 
@@ -79,4 +81,4 @@ Các đường dẫn dưới đây có tiền tố `/api`. Phần quản lý yê
 
 Giao diện Thymeleaf dùng CSS Bootstrap có sẵn và [Be Vietnam Pro](src/main/resources/static/css/be-vietnam-pro/LICENSE) từ Fontsource 5.3.1. Ảnh bìa, phông chữ và biểu tượng dùng tài nguyên cục bộ. Ứng dụng không tạo sản phẩm mẫu khi khởi động.
 
-Chạy `mvn test` để kiểm tra các API bằng H2 ở chế độ tương thích MySQL. Các lớp ProductApiTests, TaxonomyApiTests và InventoryApiTests kiểm tra quyền, cây danh mục, phê duyệt, tra cứu, chỉnh sửa, tính nguyên tử và cạnh tranh khi cập nhật kho. StitchPagesTests kiểm tra kết xuất các trang. AdminConsoleTests và CustomerAccountTests kiểm tra phân quyền và dữ liệu theo tài khoản. Cần kiểm tra riêng trên MySQL trước khi đưa vào vận hành.
+Chạy `mvn clean test` để kiểm tra các API bằng H2 ở chế độ tương thích MySQL. Các lớp ProductApiTests, TaxonomyApiTests và InventoryApiTests kiểm tra quyền, cây danh mục, phê duyệt, tra cứu, chỉnh sửa, tính nguyên tử và cạnh tranh khi cập nhật kho. StitchPagesTests kiểm tra kết xuất các trang. AdminConsoleTests và CustomerAccountTests kiểm tra phân quyền và dữ liệu theo tài khoản. ShoppingApiTests và CartServiceTests kiểm tra giỏ hàng, wishlist, quyền sở hữu, tồn khả dụng và đồng bộ. Chạy `node --test src/test/js/basket.test.mjs` với Node.js 24 để kiểm tra lưu trữ và xử lý lỗi trên trình duyệt bằng các đối tượng thử. Xem hướng dẫn Postman, trình duyệt và SQL trong [Cart](docs/cart.md) và [Wishlist](docs/wishlist.md). Cần kiểm tra riêng trên MySQL trước khi đưa vào vận hành.

@@ -39,7 +39,7 @@ public final class Products {
                        BigDecimal price, BigDecimal originalPrice, long availableQuantity,
                        ProductStatus status, ApprovalStatus approvalStatus, int variantCount, Long variantId) {}
 
-    public record Detail(Long id, String name, String slug, String shopName, Long categoryId, Long brandId,
+    public record Detail(Long id, String name, String slug, Long shopId, String shopName, Long categoryId, Long brandId,
                          String shortDescription, String description, ProductStatus status,
                          ApprovalStatus approvalStatus, String rejectionReason, LocalDateTime updatedAt,
                          List<Photo> images, List<Spec> specifications, List<Variant> variants) {}

@@ -13,5 +13,8 @@ public interface VariantAttributeValueRepository extends JpaRepository<VariantAt
 
     List<VariantAttributeValue> findByVariant_Id(Long variantId);
 
+    @EntityGraph(attributePaths = {"attributeValue", "attribute"})
+    List<VariantAttributeValue> findByVariant_IdInOrderByAttributeIdAsc(List<Long> variantIds);
+
     Optional<VariantAttributeValue> findByVariant_IdAndAttributeId(Long variantId, Long attributeId);
 }

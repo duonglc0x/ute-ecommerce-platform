@@ -111,7 +111,7 @@ public class ProductQueryService {
                 .map(v -> new Variant(v.getId(), v.getSku(), v.getName(), v.getPrice(), v.getOriginalPrice(),
                         available(v), v.getWeightGram(), v.getImageUrl(), v.getStatus(),
                         attributes.getOrDefault(v.getId(), List.of()))).toList();
-        return new Detail(id, p.getName(), p.getSlug(), p.getShop().getName(), p.getCategory().getId(), brandId(p),
+        return new Detail(id, p.getName(), p.getSlug(), p.getShop().getId(), p.getShop().getName(), p.getCategory().getId(), brandId(p),
                 p.getShortDescription(), p.getDescription(), p.getStatus(), p.getApprovalStatus(),
                 published ? null : p.getRejectionReason(), p.getUpdatedAt(), photos, specs, skus);
     }
