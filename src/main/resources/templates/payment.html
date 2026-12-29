@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/shopping :: head('Chuyển khoản VietQR')}"></head>
+<body>
+<header th:replace="~{fragments/header :: header}"></header>
+<main class="shopping">
+    <th:block th:replace="~{fragments/shopping :: intro}"></th:block>
+    <div id="sh-layout" class="sh-transfer sh-panel" hidden>
+        <section class="sh-scan sh-pad text-center">
+            <h1>Chuyển khoản VietQR</h1>
+            <p class="sh-note" id="sh-transfer-order"></p>
+            <img id="sh-qr" alt="Mã VietQR thanh toán đơn hàng" referrerpolicy="no-referrer" hidden>
+            <p role="status" id="sh-qr-error" class="text-danger"></p>
+            <p id="sh-countdown" hidden>Thời gian còn lại <strong role="timer" id="sh-clock"></strong></p>
+        </section>
+        <section class="sh-pad">
+            <h2>Thông tin chuyển khoản</h2>
+            <div id="sh-bank" hidden>
+                <p>Quét mã bằng ứng dụng ngân hàng hoặc chuyển đúng số tiền và nội dung bên dưới.</p>
+                <dl id="sh-bank-fields"></dl>
+                <p role="status" id="sh-copied"></p>
+            </div>
+            <p role="status" id="sh-transfer-state" class="fw-semibold mt-3"></p>
+            <p id="sh-error" role="alert"></p>
+            <button id="sh-check-payment" class="sh-button sh-gold w-100 mt-3" type="button">Kiểm tra thanh toán</button>
+            <a id="sh-to-order" href="/account/orders" class="sh-button w-100 mt-2">Quay lại đơn hàng</a>
+        </section>
+    </div>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

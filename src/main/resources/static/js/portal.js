@@ -20,6 +20,7 @@ const paths = {
     add:'M5 12h14 M12 5v14',
     print:'M6 9V3h12v6 M6 17H3V9h18v8h-3 M6 14h12v7H6z'
 };
+paths.vouchers = paths.shopVouchers = paths.promotions;
 export const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
 
 export function consoleLinks(roles) {
@@ -27,13 +28,15 @@ export function consoleLinks(roles) {
     const pages = [];
     if (admin) pages.push(['dashboard','Tổng quan','/admin']);
     if (roles.includes('SELLER')) pages.push(
-        ['products','Sản phẩm','/manage#products'], ['inventory','Tồn kho','/manage#inventory']
+        ['products','Sản phẩm','/manage#products'], ['inventory','Tồn kho','/manage#inventory'],
+        ['shopVouchers','Mã giảm giá shop','/manage#shopVouchers']
     );
     if (admin) pages.push(
         ['review','Duyệt sản phẩm','/manage#review'], ['categories','Danh mục','/manage#categories'],
         ['brands','Thương hiệu','/manage#brands'], ['attributes','Thuộc tính','/manage#attributes'],
         ['orders','Đơn hàng','/admin/orders'], ['users','Người dùng','/admin/users'],
-        ['promotions','Khuyến mãi','/admin/promotions'], ['reviews','Đánh giá','/admin/reviews'],
+        ['promotions','Khuyến mãi','/admin/promotions'], ['vouchers','Mã giảm giá sàn','/manage#vouchers'],
+        ['reviews','Đánh giá','/admin/reviews'],
         ['chat','Chat hỗ trợ','/admin/chat'], ['reports','Báo cáo','/admin/reports']
     );
     return pages;

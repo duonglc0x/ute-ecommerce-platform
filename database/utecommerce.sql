@@ -116,6 +116,7 @@ CREATE TABLE addresses (
 ) ENGINE=InnoDB;
 CREATE TABLE orders (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, order_code VARCHAR(50) NOT NULL UNIQUE, user_id BIGINT NOT NULL,
+ request_key VARCHAR(36), request_hash VARCHAR(64), UNIQUE KEY uk_order_user_request(user_id,request_key),
  receiver_name VARCHAR(255) NOT NULL, receiver_phone VARCHAR(20) NOT NULL, province VARCHAR(100) NOT NULL, ward VARCHAR(100) NOT NULL, district VARCHAR(100), address_detail VARCHAR(500) NOT NULL,
  subtotal DECIMAL(15,2) NOT NULL, shipping_fee DECIMAL(15,2) NOT NULL DEFAULT 0, discount_amount DECIMAL(15,2) NOT NULL DEFAULT 0, total_amount DECIMAL(15,2) NOT NULL,
  payment_method VARCHAR(30) NOT NULL, payment_status VARCHAR(30) NOT NULL DEFAULT 'PENDING',
@@ -163,6 +164,19 @@ CREATE TABLE payments (
 CREATE TABLE payment_sessions (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, payment_id BIGINT NOT NULL, session_code VARCHAR(100) NOT NULL UNIQUE, checkout_url TEXT, status VARCHAR(30) NOT NULL DEFAULT 'PENDING', expires_at DATETIME(6) NOT NULL,
  created_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), FOREIGN KEY(payment_id) REFERENCES payments(id), INDEX ix_payment_session_expiry(status,expires_at)
+) ENGINE=InnoDB;
+CREATE TABLE cod_receipts (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, payment_id BIGINT NOT NULL, shop_order_id BIGINT NOT NULL UNIQUE,
+ collected_by BIGINT NOT NULL, amount DECIMAL(15,2) NOT NULL, collected_at DATETIME(6) NOT NULL,
+ FOREIGN KEY(payment_id) REFERENCES payments(id), FOREIGN KEY(shop_order_id) REFERENCES shop_orders(id),
+ FOREIGN KEY(collected_by) REFERENCES users(id), CHECK(amount>=0)
+) ENGINE=InnoDB;
+
+CREATE TABLE casso_events (
+ id BIGINT AUTO_INCREMENT PRIMARY KEY, provider_transaction_id VARCHAR(64) NOT NULL UNIQUE,
+ payment_code VARCHAR(30), bank_reference VARCHAR(255), account_suffix VARCHAR(4),
+ amount DECIMAL(22,2), outcome VARCHAR(64) NOT NULL,
+ received_at DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6), INDEX ix_casso_payment(payment_code,received_at)
 ) ENGINE=InnoDB;
 CREATE TABLE refunds (
  id BIGINT AUTO_INCREMENT PRIMARY KEY, payment_id BIGINT NOT NULL, shop_order_id BIGINT NOT NULL, refund_code VARCHAR(100) NOT NULL UNIQUE, provider_refund_id VARCHAR(255), amount DECIMAL(15,2) NOT NULL, reason TEXT, status VARCHAR(30) NOT NULL DEFAULT 'PENDING',

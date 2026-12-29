@@ -48,6 +48,7 @@ public class Payment extends BaseEntity {
     private PaymentStatus status = PaymentStatus.PENDING;
 
     @Column(name = "paid_at", columnDefinition = "DATETIME(6)")
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
     private LocalDateTime paidAt;
 
 }

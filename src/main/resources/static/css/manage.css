@@ -172,3 +172,9 @@ body:has(dialog[open]) { overflow: hidden; }
     td[data-label]:not(:first-child,:last-child)::before { content: attr(data-label); color: var(--muted); }
     .actions { border-top: 1px solid var(--line); padding-top: 10px; }
 }
+.voucher-products { display: grid; gap: 6px; max-height: 260px; overflow: auto; }
+.voucher-products label { display: flex; align-items: center; padding: 8px; gap: 12px; border-radius: 8px; }
+.voucher-products label:has(:checked) { background: #edf1f6; }
+.voucher-products input[type=checkbox] { width: 18px; height: 18px; min-height: 0; flex-shrink: 0; accent-color: var(--navy); }
+.voucher-selected button { min-height: 36px; padding: 6px 10px; font-size: .82rem; text-align: left; }
+#fields [type=datetime-local] { min-width: 0; }

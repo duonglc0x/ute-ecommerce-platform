@@ -8,6 +8,9 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
 
+    @org.springframework.data.jpa.repository.Query("select p.order.id from Payment p where p.transactionCode = :code")
+    Optional<Long> orderIdForCode(String code);
+
     Optional<Payment> findByTransactionCode(String transactionCode);
 
     Optional<Payment> findByProviderAndProviderTransactionId(String provider, String providerTransactionId);

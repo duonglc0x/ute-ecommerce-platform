@@ -1,15 +1,7 @@
 import {productCard, getJson} from './cards.js';
-import {announce} from './site.js';
 
 const byId = id => document.getElementById(id);
 const deals = location.pathname === '/promotions';
-
-byId('copy-code').onclick = async () => {
-    try {
-        await navigator.clipboard.writeText('UTE10');
-        announce('Đã sao chép mã UTE10.');
-    } catch { announce('Hãy sao chép mã UTE10 để dùng thử.'); }
-};
 
 function tile(label, url, photo, path) {
     const a = document.createElement('a');

@@ -3,6 +3,8 @@ package com.ute.utecommerce.entity;
 import jakarta.persistence.*;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
+import org.hibernate.annotations.JdbcTypeCode;
+import org.hibernate.type.SqlTypes;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -45,6 +47,7 @@ public class VoucherUsage {
     private String status = "APPLIED";
 
     @Column(name = "used_at", nullable = false, columnDefinition = "DATETIME(6)")
+    @JdbcTypeCode(SqlTypes.LOCAL_DATE_TIME)
     private LocalDateTime usedAt;
 
     @Generated(event = {EventType.INSERT, EventType.UPDATE})

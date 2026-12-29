@@ -7,7 +7,8 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 @Entity
-@Table(name = "orders")
+@Table(name = "orders", uniqueConstraints = @UniqueConstraint(name = "uk_order_user_request",
+        columnNames = {"user_id", "request_key"}))
 @Getter
 @Setter
 @NoArgsConstructor
@@ -19,6 +20,12 @@ public class Order extends BaseEntity {
 
     @Column(name = "order_code", nullable = false, unique = true, length = 50)
     private String orderCode;
+
+    @Column(name = "request_key", length = 36, updatable = false)
+    private String requestKey;
+
+    @Column(name = "request_hash", length = 64, updatable = false)
+    private String requestHash;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "user_id", nullable = false)

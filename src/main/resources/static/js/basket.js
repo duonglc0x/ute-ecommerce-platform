@@ -33,9 +33,10 @@ function checkSession() {
     if (sessionStorage.getItem('ute-access') !== token) throw new Error('Phiên đăng nhập đã thay đổi.');
 }
 
-async function request(path, method = 'GET', body) {
+export async function request(path, method = 'GET', body, key) {
     checkSession();
     const headers = {Authorization:'Bearer ' + token};
+    if (key) headers['Idempotency-Key'] = key;
     if (body) headers['Content-Type'] = 'application/json';
     let response;
     try {
@@ -53,7 +54,9 @@ async function request(path, method = 'GET', body) {
     checkSession();
     if (!response.ok || !result) {
         const fallback = response.status === 403 ? 'Chức năng này dành cho khách hàng.' : 'Không thể tải dữ liệu mua sắm.';
-        throw new Error(response.status < 500 && result?.message || fallback);
+        const error = new Error(response.status < 500 && result?.message || fallback);
+        error.status = response.status;
+        throw error;
     }
     return result;
 }

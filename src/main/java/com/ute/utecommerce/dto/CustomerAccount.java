@@ -21,8 +21,11 @@ public final class CustomerAccount {
     public record Notices(List<Notice> items, int page, int totalPages, long unread) {}
     public record Line(String productName, String variantName, String sku, String imageUrl,
                        BigDecimal unitPrice, int quantity, BigDecimal totalPrice) {}
+    public record StatusEvent(String oldStatus, String newStatus, String note, LocalDateTime createdAt) {}
     public record Parcel(String shopName, String shopOrderCode, ShopOrderStatus status,
-                         String carrier, String trackingNumber, List<Line> items) {}
+                         String carrier, String trackingNumber, List<Line> items, Long shopId,
+                         BigDecimal subtotal, BigDecimal shippingFee, BigDecimal discountAmount,
+                         BigDecimal totalAmount, String note, List<StatusEvent> history) {}
     public record Purchase(Long id, String orderCode, LocalDateTime createdAt, String paymentMethod,
                            String paymentStatus, BigDecimal totalAmount, BigDecimal subtotal,
                            BigDecimal shippingFee, BigDecimal discountAmount,

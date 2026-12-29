@@ -32,7 +32,7 @@ public class ApiSecurity {
                         .requestMatchers("/css/**", "/js/**", "/images/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/products", "/products/*", "/manage",
                                 "/login", "/register", "/forgot-password", "/reset-password", "/verify",
-                                "/cart", "/checkout", "/order-success", "/about", "/contact", "/promotions",
+                                "/cart", "/checkout", "/payment", "/order-success", "/about", "/contact", "/promotions",
                                 "/account", "/account/addresses", "/account/orders", "/account/orders/*",
                                 "/account/wishlist", "/account/notifications", "/admin", "/admin/orders",
                                 "/admin/orders/*", "/admin/users", "/admin/promotions", "/admin/chat",
@@ -41,6 +41,7 @@ public class ApiSecurity {
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/verify",
                                 "/api/auth/resend", "/api/auth/forgot-password", "/api/auth/reset-password",
                                 "/api/auth/refresh").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/api/payment/casso/webhook").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/seller/**").hasRole("SELLER")
                         .requestMatchers("/api/customer/**").hasRole("CUSTOMER")
