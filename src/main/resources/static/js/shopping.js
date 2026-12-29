@@ -1,7 +1,8 @@
-import {cartRows, saveCart, storageKey} from './basket.js';
+import {cartRows, cartReady, editCart, reloadCart, storageKey, beginCheckout, profile} from './basket.js';
 
 const el = name => document.getElementById('sh-' + name);
 const cart = location.pathname === '/cart';
+const signedIn = !!sessionStorage.getItem('ute-access');
 const checkout = location.pathname === '/checkout';
 const success = location.pathname === '/order-success';
 const labels = {standard: 'Giao hàng tiêu chuẩn', express: 'Giao siêu tốc 2H',
@@ -56,22 +57,39 @@ function empty(message, link, action) {
 
 // Current prices and availability come only from the published catalog.
 async function refresh(items) {
+    if (signedIn) return items.map(row => ({...row}));
     const details = new Map();
     for (const {id} of items) {
         if (details.has(id)) continue;
-        details.set(id, fetch('/api/catalog/products/' + id).then(response => {
+        details.set(id, fetch('/api/catalog/products/' + id).catch(() => {
+            throw new Error('Không thể kết nối để kiểm tra tồn kho.');
+        }).then(response => {
             if (response.status === 404) return null;
             if (!response.ok) throw new Error('Không thể kiểm tra tồn kho.');
             return response.json();
         }));
     }
-    return Promise.all(items.map(async row => {
+    const result = await Promise.all(items.map(async row => {
         const product = await details.get(row.id);
         const sku = product?.variants.find(v => v.id === row.variantId && v.status === 'ACTIVE');
         if (!sku) return {...row, available:0, unavailable:true};
-        return {...row, name:product.name, shopName:product.shopName, variant:sku.name || sku.sku,
-            price:sku.price, available:sku.availableQuantity, imageUrl:sku.imageUrl || product.images[0]?.imageUrl};
+        return {...row, name:product.name, shopId:product.shopId, shopName:product.shopName,
+            variant:[sku.sku, sku.name].filter(Boolean).join(' · '), attributeIds:sku.attributeValueIds,
+            unavailable:row.quantity > sku.availableQuantity, originalPrice:sku.originalPrice, price:sku.price, available:sku.availableQuantity, imageUrl:sku.imageUrl || product.images[0]?.imageUrl};
     }));
+    if (result.some(row => row.attributeIds?.length)) {
+        const options = await fetch('/api/catalog/options').then(r => r.ok ? r.json() : null).catch(() => null);
+        const names = new Map();
+        for (const attribute of options?.attributes || []) {
+            for (const value of attribute.values) names.set(value.id, attribute.name + ' ' + value.value);
+        }
+        for (const row of result) {
+            if (row.attributeIds?.length) {
+                row.variant = [row.variant,...row.attributeIds.map(id => names.get(id))].filter(Boolean).join(' · ');
+            }
+        }
+    }
+    return result;
 }
 
 function action(label, title, handler) {
@@ -82,35 +100,55 @@ function action(label, title, handler) {
     return button;
 }
 
-function commit(change) {
-    if (version !== JSON.stringify(cartRows())) {
-        location.reload();
-        return;
-    }
+async function commit(operation) {
+    if (busy) return;
+    busy = true;
+    el('layout').inert = true;
+    el('status').textContent = 'Đang cập nhật giỏ hàng…';
     el('error').textContent = '';
-    const next = change(rows);
+    const choices = new Map(rows.map(row => [row.variantId, row.selected]));
     try {
-        saveCart(next);
-        version = JSON.stringify(cartRows());
-        rows = next;
-        renderCart();
+        if (version !== JSON.stringify(cartRows())) throw new Error('Giỏ hàng đã thay đổi. Hãy kiểm tra lại.');
+        await operation();
     } catch (error) {
         el('error').textContent = error.message;
+        try { await reloadCart(); } catch { /* Keep the last confirmed response. */ }
+    }
+    try {
+        const items = cartRows();
+        rows = await refresh(items);
+        version = JSON.stringify(items);
+        for (const row of rows) row.selected = !row.unavailable && (choices.get(row.variantId) ?? true);
+        renderCart();
+    } catch (error) {
+        empty(error.message, '/cart', 'Thử lại');
+    } finally {
+        busy = false;
+        el('layout').inert = false;
+        el('status').textContent = '';
     }
 }
 
 function choose(box, members) {
     box.type = 'checkbox';
-    const selected = members.filter(r => r.selected);
-    box.checked = selected.length === members.length;
+    const eligible = members.filter(row => !row.unavailable);
+    const selected = eligible.filter(row => row.selected);
+    box.disabled = !eligible.length;
+    box.checked = eligible.length > 0 && selected.length === eligible.length;
     box.indeterminate = selected.length > 0 && !box.checked;
-    box.onchange = () => commit(items => items.map(r => members.includes(r) ? {...r,selected:box.checked} : r));
+    box.onchange = () => {
+        for (const row of eligible) row.selected = box.checked;
+        renderCart();
+    };
     return box;
 }
 
-function remove(members) {
-    if (confirm('Xóa ' + count(members) + ' sản phẩm khỏi giỏ hàng?')) {
-        commit(items => items.filter(row => !members.includes(row)));
+function remove(members, all = false) {
+    if (confirm(all ? 'Xóa toàn bộ giỏ hàng?' : 'Xóa ' + count(members) + ' sản phẩm khỏi giỏ hàng?')) {
+        commit(async () => {
+            if (all) return editCart(null);
+            for (const row of members) await editCart(row);
+        });
     }
 }
 
@@ -119,9 +157,10 @@ function quantityPicker(row) {
     const input = node('input');
     input.type = 'number';
     input.min = '1';
+    const editable = row.available > 0 && (!row.unavailable || row.quantity > row.available);
     input.max = row.available;
     input.value = row.quantity;
-    input.disabled = !row.available;
+    input.disabled = !editable;
     input.setAttribute('aria-label','Số lượng ' + row.name);
     const change = quantity => {
         if (!Number.isInteger(quantity) || quantity < 1 || quantity > row.available) {
@@ -129,14 +168,14 @@ function quantityPicker(row) {
             el('error').textContent = 'Chọn số lượng từ 1 đến ' + row.available + ' cho ' + row.name + '.';
             return;
         }
-        commit(items => items.map(r => r === row ? {...r,quantity} : r));
+        if (quantity !== row.quantity) commit(() => editCart(row,quantity));
     };
     input.onchange = () => change(input.valueAsNumber);
     input.onkeydown = event => { if (event.key === 'Enter') input.blur(); };
     const down = action('−', 'Giảm số lượng ' + row.name, () => change(Math.min(row.available, row.quantity - 1)));
     const up = action('+', 'Tăng số lượng ' + row.name, () => change(row.quantity + 1));
-    down.disabled = row.quantity <= 1 || !row.available;
-    up.disabled = row.quantity >= row.available;
+    down.disabled = row.quantity <= 1 || !editable;
+    up.disabled = row.quantity >= row.available || !editable;
     picker.append(down, input, up);
     return picker;
 }
@@ -154,11 +193,14 @@ function itemLine(row, editable) {
         const removeRow = action('', 'Xóa ' + row.name, () => remove([row]));
         removeRow.className = 'sh-remove';
         removeRow.append(icon('bin'));
-        info.append(node('small', row.unavailable ? '' : money(row.price),'sh-price'));
-        if (row.quantity > row.available) {
-            info.append(node('small',row.unavailable ? 'Ngừng bán' : row.available ? 'Chỉ còn ' + row.available : 'Hết hàng','sh-warn'));
+        const price = node('small',money(row.price),'sh-price');
+        if (row.originalPrice > row.price) price.append(' ',node('del',money(row.originalPrice)));
+        info.append(price);
+        if (row.unavailable) {
+            const reason = row.unavailableReason || (row.available ? 'Chỉ còn ' + row.available : 'Hết hàng hoặc ngừng bán');
+            info.append(node('small',reason,'sh-warn'));
         }
-        line.append(box,media(row),info,quantityPicker(row),node('strong', row.unavailable ? '—' : money(row.price * row.quantity)),removeRow);
+        line.append(box,media(row),info,quantityPicker(row),node('strong', row.unavailable ? '—' : money(row.lineTotal ?? row.price * row.quantity)),removeRow);
     } else {
         line.append(media(row),info,node('strong',money(row.price * row.quantity)));
     }
@@ -174,24 +216,24 @@ function renderCart() {
     if (!rows.length) return empty('Giỏ hàng của bạn đang trống','/products','Khám phá sản phẩm');
     choose(el('all'), rows);
     const selected = rows.filter(row => row.selected);
+    el('clear').onclick = () => remove(rows, true);
     el('remove').disabled = !selected.length;
     el('remove').onclick = () => remove(selected);
     const groups = new Map();
     for (const row of rows) {
-        if (!groups.has(row.shopName)) groups.set(row.shopName,[]);
-        groups.get(row.shopName).push(row);
+        const key = row.shopId ?? row.shopName;
+        if (!groups.has(key)) groups.set(key,[]);
+        groups.get(key).push(row);
     }
     el('shops').replaceChildren();
-    for (const [name, members] of groups) {
+    for (const members of groups.values()) {
         const section = node('section','','sh-panel');
         const label = node('label','','sh-store');
-        label.append(choose(node('input'), members),icon('store'),node('span',name));
+        label.append(choose(node('input'), members),icon('store'),node('span',members[0].shopName));
         section.append(label,...members.map(row => itemLine(row,true)));
         el('shops').append(section);
     }
-    const invalid = selected.some(row => row.quantity > row.available);
-    el('next').disabled = !selected.length || invalid;
-    if (invalid) el('error').textContent = 'Hãy chỉnh số lượng hoặc bỏ chọn sản phẩm không đủ hàng.';
+    el('next').disabled = !selected.length;
     recalculate();
     const replacement = el('cart').querySelectorAll('[aria-label]')[focusIndex];
     if (replacement && replacement.getAttribute('aria-label') === focusLabel) replacement.focus({preventScroll:true});
@@ -199,7 +241,7 @@ function renderCart() {
 
 function recalculate() {
     const items = rows.filter(r => r.selected && !r.unavailable);
-    const subtotal = items.reduce((sum,row) => sum + row.price * row.quantity,0);
+    const subtotal = items.reduce((sum,row) => sum + (row.lineTotal ?? row.price * row.quantity),0);
     const fee = cart ? 0 : delivery === 'express' ? 45000 : 30000;
     const saved = coupon ? Math.round(subtotal * 0.1) : 0;
     el('subtotal').textContent = money(subtotal);
@@ -264,8 +306,9 @@ async function finish(event) {
     el('submit').disabled = true;
     el('error').textContent = '';
     try {
-        const current = await refresh(rows);
-        if (version !== JSON.stringify(cartRows()) || current.some((row,i) => row.quantity > row.available || row.price !== rows[i].price)) {
+        await reloadCart();
+        const current = cartRows().filter(item => rows.some(row => row.cartItemId === item.cartItemId));
+        if (version !== JSON.stringify(cartRows()) || current.length !== rows.length || current.some(row => row.unavailable)) {
             throw new Error('Giỏ hàng, giá hoặc tồn kho đã thay đổi. Vui lòng quay lại giỏ hàng để kiểm tra.');
         }
         // The demonstration never serializes the recipient fields or calls an order/payment endpoint.
@@ -287,6 +330,9 @@ async function init() {
     document.title = title + ' | UTECommerce';
     el('back-cart').hidden = cart;
     el('status').textContent = '';
+    const user = await profile;
+    if (user && !user.roles.includes('CUSTOMER')) return empty('Chức năng dành cho khách hàng','/products','Tiếp tục mua sắm');
+    if (!user && (checkout || success)) return empty('Vui lòng đăng nhập trước khi thanh toán','/login?next=/cart','Đăng nhập');
     if (success) {
         el('layout').hidden = false;
         renderSuccess();
@@ -295,9 +341,17 @@ async function init() {
     el('heading').textContent = cart ? 'Giỏ hàng của bạn' : 'Thanh toán đơn hàng';
     el('heading').hidden = false;
     el('status').textContent = 'Đang kiểm tra giá và tồn kho…';
+    await cartReady;
     const items = cartRows();
     version = JSON.stringify(items);
-    rows = await refresh(cart ? items : items.filter(row => row.selected));
+    const ids = checkout ? JSON.parse(sessionStorage.getItem(storageKey('checkout')) || '[]') : [];
+    rows = await refresh(cart ? items : items.filter(row => ids.includes(row.cartItemId)));
+    const guestSelection = signedIn && cart && JSON.parse(sessionStorage.getItem('ute-shop:guest:selection'));
+    for (const row of rows) {
+        if (guestSelection) row.selected = guestSelection.includes(row.variantId);
+        if (row.unavailable) row.selected = false;
+    }
+    if (guestSelection) sessionStorage.removeItem('ute-shop:guest:selection');
     el('status').textContent = '';
     coupon = sessionStorage.getItem(storageKey('discount')) === 'true';
     renderCoupon();
@@ -305,10 +359,14 @@ async function init() {
     if (cart) {
         el('cart').hidden = false;
         el('next').hidden = false;
-        el('next').onclick = () => location.assign('/checkout');
+        if (signedIn) el('local').textContent = 'Giỏ hàng được lưu trong tài khoản của bạn.';
+        el('next').onclick = () => {
+            try { beginCheckout(rows.filter(row => row.selected && !row.unavailable)); }
+            catch (error) { el('error').textContent = error.message; }
+        };
         renderCart();
     } else if (checkout) {
-        if (!rows.length || rows.some(row => row.quantity > row.available)) {
+        if (!rows.length || rows.length !== ids.length || rows.some(row => row.unavailable)) {
             return empty('Chọn sản phẩm còn hàng trước khi thanh toán','/cart','Quay lại giỏ hàng');
         }
         el('checkout').hidden = false;
@@ -323,8 +381,7 @@ async function init() {
     }
 }
 
-window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
 window.addEventListener('storage', event => {
-    if (cart && event.key === storageKey('cart')) location.reload();
+    if (cart && !signedIn && event.key === storageKey('cart')) location.reload();
 });
-init().catch(() => empty('Chưa thể tải dữ liệu mua sắm',location.pathname,'Thử lại'));
+init().catch(error => empty(error.message || 'Chưa thể tải dữ liệu mua sắm',location.pathname,'Thử lại'));

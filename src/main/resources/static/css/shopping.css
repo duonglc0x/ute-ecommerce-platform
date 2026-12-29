@@ -41,7 +41,7 @@
 .shopping :is(input:not([type=radio],[type=checkbox]),textarea) { padding: 9px 12px; border: 1px solid #c4cedb; border-radius: 8px; width: 100%; min-height: 44px; background: white; font-weight: 400; }
 .shopping :is([type=checkbox],[type=radio]) { width: 19px; height: 19px; margin: 0; cursor: pointer; flex-shrink: 0; accent-color: var(--sh-navy); }
 .sh-bar, .sh-store, .sh-bar label { display: flex; align-items: center; gap: 12px; font-weight: 600; }
-.sh-bar { padding: 8px 18px; justify-content: space-between; }
+.sh-bar { flex-wrap: wrap; padding: 8px 18px; justify-content: space-between; }
 .sh-store, .sh-bar label { min-height: 44px; cursor: pointer; }
 .sh-store { padding: 16px 20px; background: #f8fafc; border-radius: 9px 9px 0 0; }
 .sh-item, .sh-line { display: grid; align-items: center; gap: 14px; }
@@ -111,6 +111,7 @@
     .sh-fields { grid-template-columns: minmax(0,1fr); }
     .sh-pad { padding: 16px; }
     .sh-bar { padding: 6px 12px; gap: 5px; font-size: .8rem; }
+    .sh-bar label { flex-basis: 100%; }
     .sh-store { padding: 12px; }
     .sh-item { grid-template-columns: 20px 64px 1fr; gap: 10px; padding: 14px 12px; }
     .sh-item .sh-picker { grid-column: 1 / 3; justify-self: start; }

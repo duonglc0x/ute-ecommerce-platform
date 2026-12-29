@@ -18,11 +18,13 @@ export function favoriteControl(control, getItem) {
         control.setAttribute('aria-label',(saved ? 'Bỏ yêu thích ' : 'Yêu thích ') + item.name);
         if (!control.querySelector('svg')) control.textContent = saved ? 'Đã yêu thích' : 'Yêu thích';
     };
-    control.onclick = () => {
+    control.onclick = async () => {
+        control.disabled = true;
         try {
-            const added = toggleFavorite(getItem());
+            const added = await toggleFavorite(getItem());
             announce(added ? 'Đã lưu sản phẩm vào danh sách yêu thích.' : 'Đã bỏ yêu thích.');
         } catch (error) { announce(error.message); }
+        finally { control.disabled = false; update(); }
     };
     window.addEventListener('basket-change',update);
     update();
@@ -72,14 +74,19 @@ export function productCard(item) {
     card.querySelector('.action').href = url;
     add.disabled = !item.availableQuantity;
     if (item.variantCount > 1) add.textContent = 'Chọn loại';
-    add.onclick = async () => {
+    add.onclick = async event => {
+        if (event.detail > 1) return;
         if (item.variantCount > 1) return location.assign(url);
         add.disabled = true;
         try {
             const product = await getJson('/api/catalog/products/' + item.id);
-            addToCart(product,product.variants.find(v => v.id === item.variantId));
+            if (product.variants.length !== 1) return location.assign(url);
+            await addToCart(product,product.variants.find(v => v.id === item.variantId));
             announce('Đã thêm vào giỏ hàng.');
-        } catch (error) { announce(error.message || 'Không thể thêm vào giỏ.'); }
+        } catch (error) {
+            const unavailable = error instanceof TypeError || /^\d+$/.test(error.message);
+            announce(unavailable ? 'Không thể tải sản phẩm. Vui lòng thử lại.' : error.message);
+        }
         finally { add.disabled = false; }
     };
     return card;

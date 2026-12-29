@@ -1,4 +1,4 @@
-import {favorites, toggleFavorite, addToCart} from './basket.js';
+import {favorites, toggleFavorite, addToCart, profile as accountReady, wishlistReady, clearSession} from './basket.js';
 import {announce} from './site.js';
 
 const byId = id => document.getElementById(id);
@@ -27,8 +27,7 @@ const image = url => /^https:\/\//i.test(url) ? `<img alt="" src="${escape(url)}
 const fullAddress = row => [row.addressDetail,row.ward,row.district,row.province].filter(Boolean).join(', ');
 
 function login() {
-    sessionStorage.removeItem('ute-access');
-    sessionStorage.removeItem('ute-user-id');
+    clearSession();
     location.replace('/login?next=' + encodeURIComponent(path + location.search + location.hash));
 }
 
@@ -64,8 +63,9 @@ function fail(error) {
     message(error instanceof TypeError ? 'Không tải được dữ liệu. Vui lòng thử lại.' : error.message,true);
 }
 
-function handle(button, operation) {
-    button.onclick = async () => {
+function handle(button, operation, preventDoubleClick = false) {
+    button.onclick = async event => {
+        if (preventDoubleClick && event.detail > 1) return;
         button.disabled = true;
         try { await operation(); }
         catch (error) { fail(error); }
@@ -167,8 +167,7 @@ function profile(user) {
         try {
             await api('/account/password','PUT',{currentPassword,newPassword});
             sessionStorage.setItem('ute-auth-notice','Đã đổi mật khẩu. Vui lòng đăng nhập lại.');
-            sessionStorage.removeItem('ute-access');
-            sessionStorage.removeItem('ute-user-id');
+            clearSession();
             location.replace('/login');
         } catch (error) { fail(error); }
         finally { submit.disabled = false; }
@@ -327,7 +326,8 @@ function wishlist() {
     const rows = favorites();
     const detailUrl = item => '/products/' + item.id + (item.variantId ? '?variant=' + item.variantId : '');
     count('wish-count',rows.length);
-    heading('Sản phẩm yêu thích (' + rows.length + ')','Danh sách sản phẩm đã lưu trên trình duyệt này.');
+    heading('Sản phẩm yêu thích (' + rows.length + ')',token ? 'Đã lưu trong tài khoản của bạn.' : 'Đã lưu trên trình duyệt này.',
+        'Tiếp tục mua sắm', () => location.assign('/products'));
     if (!rows.length) {
         content.innerHTML = empty('Bạn chưa lưu sản phẩm nào',true);
         return;
@@ -340,18 +340,36 @@ function wishlist() {
         card.querySelectorAll('a').forEach(link => link.href = detailUrl(item));
         card.querySelector('.ac-product').insertAdjacentHTML('afterbegin', image(item.imageUrl));
         card.querySelector('h2').textContent = item.name;
-        card.querySelector('p').textContent = item.shopName;
-        card.querySelector('.ac-price').textContent = currency(item.price);
+        const availability = !token ? '' : !item.published ? 'Ngừng bán' : item.availableQuantity ? 'Còn hàng' : 'Hết hàng';
+        card.querySelector('p').textContent = [item.shopName,item.brandName,availability].filter(Boolean).join(' · ');
+        const price = card.querySelector('.ac-price');
+        price.textContent = item.price == null ? '—' : (item.variantCount > 1 ? 'Từ ' : '') + currency(item.price);
+        if (item.originalPrice > item.price) {
+            const original = document.createElement('del');
+            original.textContent = currency(item.originalPrice);
+            price.append(' ',original);
+        }
         card.querySelector('.ac-remove').setAttribute('aria-label', 'Bỏ yêu thích ' + item.name);
         list.append(card);
-        handle(card.querySelector('.ac-remove'),() => { toggleFavorite(item); wishlist(); });
-        handle(card.querySelector('.ac-gold'),async () => {
-            const product = await api('/catalog/products/' + Number(item.id));
-            const variant = product.variants.find(v => v.id === item.variantId);
-            if (!variant) throw new Error('Hãy mở chi tiết để chọn lại biến thể.');
-            addToCart(product,variant,1);
-            announce('Đã thêm sản phẩm vào giỏ hàng.');
+        handle(card.querySelector('.ac-remove'),async () => {
+            await toggleFavorite(item);
+            wishlist();
         });
+        const add = card.querySelector('.ac-gold');
+        if (token && !item.published) card.querySelectorAll('a').forEach(a => a.removeAttribute('href'));
+        if (token && !item.availableQuantity) {
+            add.disabled = true;
+            add.textContent = availability;
+            return;
+        }
+        if (item.variantCount > 1) add.textContent = 'Chọn loại';
+        handle(add,async () => {
+            if (item.variantCount > 1) return location.assign('/products/' + item.id);
+            const product = await api('/catalog/products/' + item.id);
+            if (product.variants.length !== 1) return location.assign('/products/' + item.id);
+            await addToCart(product,product.variants[0],1);
+            announce('Đã thêm sản phẩm vào giỏ hàng.');
+        },true);
     });
 }
 
@@ -360,10 +378,9 @@ async function start() {
     if (!token && path !== '/account/wishlist') return login();
     let user;
     if (token) {
-        user = await api('/account');
-        sessionStorage.setItem('ute-user-id',String(user.id));
+        user = await accountReady;
         identity(user);
-        if (!user.roles.includes('CUSTOMER') && path !== '/account' && path !== '/account/wishlist') {
+        if (!user.roles.includes('CUSTOMER') && path !== '/account') {
             return heading('Chức năng dành cho khách hàng', 'Tài khoản hiện tại chưa có quyền khách hàng.',
                 'Về hồ sơ', () => location.assign('/account'));
         }
@@ -371,13 +388,18 @@ async function start() {
             api('/customer/notifications?unread=true').then(data => count('unread',data.unread)).catch(() => {});
         }
     }
-    count('wish-count',favorites().length);
+    if (path === '/account/wishlist') await wishlistReady;
+    const refreshCount = () => count('wish-count',favorites().length);
+    window.addEventListener('basket-change',refreshCount);
+    refreshCount();
     switch (path) {
         case '/account': return profile(user);
         case '/account/addresses': return addresses();
         case '/account/orders': return orders();
         case '/account/notifications': return notifications();
-        case '/account/wishlist': return wishlist();
+        case '/account/wishlist':
+            if (!token) window.addEventListener('storage', wishlist);
+            return wishlist();
         default: return detail();
     }
 }

@@ -1,4 +1,4 @@
-import {cartCount} from './basket.js';
+import {cartCount, cartReady, wishlistReady, favorites, profile, clearSession} from './basket.js';
 
 let timer;
 export function announce(message) {
@@ -10,17 +10,21 @@ export function announce(message) {
 }
 
 function updateBasket() {
+    const saved = favorites().length;
+    document.getElementById('ute-saved').textContent = saved;
+    document.getElementById('ute-saved').parentNode.setAttribute('aria-label','Yêu thích, ' + saved + ' sản phẩm');
     const count = cartCount();
     document.getElementById('ute-count').textContent = count;
     document.getElementById('ute-cart').setAttribute('aria-label','Giỏ hàng, ' + count + ' sản phẩm');
 }
 
-function clearSession() {
-    sessionStorage.removeItem('ute-access');
-    sessionStorage.removeItem('ute-user-id');
-}
-
 async function initHeader() {
+    const warnings = [];
+    window.addEventListener('basket-warning', event => {
+        warnings.push(event.detail);
+        announce(warnings.join(' '));
+    });
+    for (const ready of [cartReady, wishlistReady]) ready.catch(error => announce(error.message));
     updateBasket();
     window.addEventListener('basket-change', updateBasket);
     const token = sessionStorage.getItem('ute-access');
@@ -34,16 +38,8 @@ async function initHeader() {
         try { await fetch('/api/auth/logout',{method:'POST',headers}); }
         finally { clearSession(); location.replace('/'); }
     };
-    const response = await fetch('/api/account',{headers});
-    if (response.status === 401 && token === sessionStorage.getItem('ute-access')) {
-        clearSession();
-        location.reload();
-        return;
-    }
-    if (!response.ok) return;
-    const me = await response.json();
+    const me = await profile;
     if (sessionStorage.getItem('ute-access') !== token) return;
-    sessionStorage.setItem('ute-user-id',me.id);
     updateBasket();
     document.querySelectorAll('[data-ute-role]').forEach(a => a.hidden = !me.roles.includes(a.dataset.uteRole));
     if (!me.roles.includes('CUSTOMER')) {

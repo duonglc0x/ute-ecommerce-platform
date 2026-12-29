@@ -43,5 +43,11 @@ public interface CatalogSearchRepository extends Repository<ProductVariant, Long
     @Query("select count(v) " + VISIBLE + " and p.id = :id")
     long visibleVariantCount(Long id, Set<Long> categoryIds);
 
+    @Query("select v " + VISIBLE + " and v.id in :ids")
+    List<ProductVariant> visibleSkus(Set<Long> ids, Set<Long> categoryIds);
+
+    @Query("select v " + VISIBLE + " and p.id in :ids order by v.price, v.id")
+    List<ProductVariant> visibleOptions(List<Long> ids, Set<Long> categoryIds);
+
     List<ProductVariant> findByProduct_IdInOrderByPriceAscIdAsc(List<Long> ids);
 }
