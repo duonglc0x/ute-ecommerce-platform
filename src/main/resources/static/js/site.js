@@ -1,4 +1,5 @@
 import {cartCount, cartReady, wishlistReady, favorites, profile, clearSession} from './basket.js';
+import {watchChatBadge, disconnectChat} from './chat-socket.js';
 
 let timer;
 export function announce(message) {
@@ -35,11 +36,37 @@ async function initHeader() {
     document.querySelectorAll('.ute-head [data-guest]').forEach(a => a.hidden = true);
     logout.onclick = async () => {
         logout.disabled = true;
+        disconnectChat();
         try { await fetch('/api/auth/logout',{method:'POST',headers}); }
         finally { clearSession(); location.replace('/'); }
     };
     const me = await profile;
     if (sessionStorage.getItem('ute-access') !== token) return;
+    const side = me.roles.includes('CUSTOMER') ? 'CUSTOMER' : me.roles.includes('SELLER') ? 'SELLER' : null;
+    if (side) {
+        const inbox = document.getElementById('ute-inbox');
+        inbox.hidden = false;
+        if (side === 'SELLER') inbox.href = '/manage#messages';
+        watchChatBadge(side);
+        if (side === 'CUSTOMER' && (location.pathname === '/' || /^\/products(?:\/\d+)?$/.test(location.pathname))) {
+            const style = document.createElement('link');
+            style.rel = 'stylesheet';
+            style.href = '/css/chat.css';
+            document.head.append(style);
+            const launcher = document.createElement('button');
+            launcher.type = 'button';
+            launcher.className = 'ute-chat-launch';
+            launcher.setAttribute('aria-label','Mở trò chuyện nhanh');
+            launcher.append(inbox.querySelector('svg').cloneNode(true));
+            launcher.onclick = async () => {
+                try {
+                    const {openChatWidget} = await import('./chat.js');
+                    if (sessionStorage.getItem('ute-access') === token) openChatWidget(me.id);
+                } catch { location.assign(inbox.href); }
+            };
+            document.body.append(launcher);
+        }
+    }
     updateBasket();
     document.querySelectorAll('[data-ute-role]').forEach(a => a.hidden = !me.roles.includes(a.dataset.uteRole));
     if (!me.roles.includes('CUSTOMER')) {

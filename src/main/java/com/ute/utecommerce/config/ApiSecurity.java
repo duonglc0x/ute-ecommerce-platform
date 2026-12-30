@@ -36,7 +36,9 @@ public class ApiSecurity {
                                 "/account", "/account/addresses", "/account/orders", "/account/orders/*",
                                 "/account/wishlist", "/account/notifications", "/admin", "/admin/orders",
                                 "/admin/orders/*", "/admin/users", "/admin/promotions", "/admin/chat",
-                                "/admin/reviews", "/admin/reports",
+                                "/admin/reviews", "/admin/reports", "/ws", "/account/messages",
+                                "/webjars/stomp__stompjs/7.1.0/bundles/stomp.umd.min.js",
+                                "/api/products/*/reviews", "/api/products/*/reviews/summary",
                                 "/api/catalog/options", "/api/catalog/products", "/api/catalog/products/*").permitAll()
                         .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/verify",
                                 "/api/auth/resend", "/api/auth/forgot-password", "/api/auth/reset-password",
@@ -45,6 +47,7 @@ public class ApiSecurity {
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
                         .requestMatchers("/api/seller/**").hasRole("SELLER")
                         .requestMatchers("/api/customer/**").hasRole("CUSTOMER")
+                        .requestMatchers("/api/chat/**").hasAnyRole("CUSTOMER", "SELLER")
                         .anyRequest().authenticated())
                 .addFilterBefore(new OncePerRequestFilter() {
                     @Override

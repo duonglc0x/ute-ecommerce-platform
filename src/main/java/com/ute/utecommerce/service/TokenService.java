@@ -99,18 +99,31 @@ public class TokenService {
 
     @Transactional(readOnly=true)
     public Authentication authenticate(String jwt) {
+        return resume(verify(jwt));
+    }
+
+    // Keep only verified claims on the socket, never the bearer token itself.
+    public record SessionRef(long id, String subject, Instant expiresAt) {}
+
+    public SessionRef verify(String jwt) {
         try {
             Claims claims = parser.parseSignedClaims(jwt).getPayload();
             if (claims.getExpiration() == null) return null;
-            RefreshToken session = sessions.findById(Long.valueOf(claims.getId())).orElse(null);
-            if (session == null || session.getRevokedAt() != null || !session.getExpiresAt().isAfter(now())) return null;
-            User user = session.getUser();
-            if (!user.getId().toString().equals(claims.getSubject()) || !active(user)) return null;
-            var roles = grants.findByUser_Id(user.getId()).stream()
-                    .map(g -> new SimpleGrantedAuthority("ROLE_" + g.getRole().getName())).toList();
-            return UsernamePasswordAuthenticationToken.authenticated(user.getId(), null, roles);
+            return new SessionRef(Long.parseLong(claims.getId()), claims.getSubject(), claims.getExpiration().toInstant());
         } catch (JwtException | IllegalArgumentException ex) {
             return null;
         }
+    }
+
+    @Transactional(readOnly=true)
+    public Authentication resume(SessionRef ref) {
+        if (ref == null || !ref.expiresAt().isAfter(Instant.now())) return null;
+        RefreshToken session = sessions.findById(ref.id()).orElse(null);
+        if (session == null || session.getRevokedAt() != null || !session.getExpiresAt().isAfter(now())) return null;
+        User user = session.getUser();
+        if (!user.getId().toString().equals(ref.subject()) || !active(user)) return null;
+        var roles = grants.findByUser_Id(user.getId()).stream()
+                .map(g -> new SimpleGrantedAuthority("ROLE_" + g.getRole().getName())).toList();
+        return UsernamePasswordAuthenticationToken.authenticated(user.getId(), null, roles);
     }
 }

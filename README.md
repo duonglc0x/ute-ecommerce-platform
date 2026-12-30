@@ -23,6 +23,14 @@ Dự án chuyển 33 thiết kế trong [UTECommerce — Web UI/UX Design trên 
 
 Các trang tải dữ liệu qua `/api/account`, `/api/customer/**`, `/api/admin/console/**` và các API sản phẩm bên dưới. Spring Security kiểm tra quyền ở API. Đường dẫn HTML chỉ trả về giao diện ban đầu.
 
+### Đánh giá và tin nhắn khách hàng
+
+- **[Đánh giá sản phẩm](docs/review.md)** từ `/account/orders` hoặc `/account/orders/{id}` khi đơn con của shop đã `COMPLETED`. Xem điểm và nhận xét tại `/products/{id}`. Người bán quản lý phản hồi tại `/manage#shopReviews`.
+- **[Trò chuyện](docs/chat.md)** qua nút **Chat ngay** trên trang sản phẩm, `/account/messages` và `/manage#messages`. Xem [WebSocket, JWT và tích hợp Notification](docs/websocket.md). Mặc định chỉ cho phép cùng origin. `WS_ALLOWED_ORIGINS` là tùy chọn.
+- **[Ảnh Cloudinary](docs/cloudinary.md)** dùng chung cho hai chức năng. Có thể demo văn bản khi chưa cấu hình. Dùng hai hồ sơ trình duyệt độc lập với một CUSTOMER và một chủ shop SELLER.
+
+Ngày 4 dùng schema hiện có, không có migration mới. [Dữ liệu mẫu](#du-lieu-mau) có sẵn đơn hoàn thành để đánh giá và hội thoại để thử chat. Dùng Java 21, chạy `mvn clean test` để kiểm thử Java và `node --test src/test/js/*.test.mjs` để kiểm thử JavaScript.
+
 ### Cấu trúc Thymeleaf
 
 Các trang khách hàng nằm trực tiếp trong [templates](src/main/resources/templates). Tên tệp và URL được ánh xạ trong [CatalogPages](src/main/java/com/ute/utecommerce/controller/CatalogPages.java).
@@ -50,6 +58,31 @@ Các trang khách hàng nằm trực tiếp trong [templates](src/main/resources
 4. Mở `/manage` để đăng nhập. Giao diện sử dụng API tài khoản hiện có và lưu access token trong sessionStorage của tab. Hết phiên cần đăng nhập lại. Đăng xuất sẽ thu hồi các phiên của tài khoản theo API hiện tại.
 
 Nếu khởi động báo `Could not resolve placeholder 'JWT_SECRET'`, kiểm tra thư mục làm việc có cả `pom.xml` và `.env`. Với tệp `.env` cũ chỉ có thông tin MySQL, bổ sung các biến còn thiếu theo `.env.example` và giữ nguyên các giá trị đã có. Có thể dùng `openssl rand -hex 32` để tạo khóa riêng một lần cho môi trường mới. Giữ khóa ổn định giữa các lần chạy. Có thể để trống `MAIL_USERNAME` và `MAIL_PASSWORD` khi chỉ xem sản phẩm. Cần điền tài khoản và mật khẩu ứng dụng SMTP để gửi mã OTP.
+
+<a id="du-lieu-mau"></a>
+### Dữ liệu mẫu cho MySQL cục bộ
+
+Chỉ dùng cho môi trường phát triển. Nếu đã có schema hiện hành và ba tài khoản từ [seed.sql](database/seed.sql), hãy mở một kết nối MySQL mới tại thư mục dự án và chạy lần lượt hai tệp sau. Không chạy lại schema. Có thể mở từng tệp trong MySQL Workbench và chạy toàn bộ nội dung.
+
+```sql
+USE utecommerce;
+SOURCE database/seed-demo.sql
+SOURCE database/seed-payment-voucher.sql
+```
+
+[Seed demo](database/seed-demo.sql) cần quyền tạo bảng tạm, tạo, gọi và xóa procedure. Script tạo `load_ute_demo_v1`, nạp dữ liệu trong một giao dịch rồi xóa procedure. Nếu đã có đơn `UTE-DEMO-001`, script bỏ qua toàn bộ lần nạp tiếp theo để giữ các thay đổi khi demo. Nếu thiếu tài khoản gốc hoặc trùng khóa khác, giao dịch sẽ rollback. [Seed voucher](database/seed-payment-voucher.sql) giữ nguyên các mã đã có.
+
+Trên bản cài mới, có 3 shop, 13 danh mục, 24 sản phẩm công khai, 1 sản phẩm chờ duyệt, 35 SKU, 8 đơn hàng, 9 đánh giá và 4 hội thoại. Ảnh dùng liên kết HTTPS của [DummyJSON](https://dummyjson.com/docs/products), cần Internet để hiển thị. Giá, nội dung đánh giá và lịch sử giao dịch chỉ dùng để thử nghiệm.
+
+| Tài khoản mẫu | Có thể thử ngay |
+|---|---|
+| `customer@utecommerce.local` | Mở [đơn hàng](http://localhost:8081/account/orders), tìm `UTE-DEMO-001` để đánh giá iPhone 13 Pro và đèn bàn Mộc An. Giỏ trống trước khi nạp sẽ có sẵn ba shop để thử checkout với mã `UTE10`. |
+| `seller@utecommerce.local` | Mở [tin nhắn](http://localhost:8081/manage#messages) hoặc [đánh giá](http://localhost:8081/manage#shopReviews) của shop mặc định. |
+| `moc@utecommerce.local`, `may@utecommerce.local` | Kiểm tra quyền riêng của shop Mộc Gia Dụng và Mây Studio. |
+| `linh@utecommerce.local` | Xem lịch sử mua hàng và chat của khách hàng thứ hai. |
+| `admin@utecommerce.local` | Mở [duyệt sản phẩm](http://localhost:8081/manage#review) để duyệt ốp lưng MagSafe. |
+
+Tài khoản mẫu mới dùng chung mật khẩu phát triển ban đầu của `seed.sql`. Script giữ nguyên mật khẩu của các tài khoản đã có.
 
 ### Đưa sản phẩm lên sàn
 

@@ -14,7 +14,8 @@ import org.springframework.web.server.ResponseStatusException;
 
 @RestControllerAdvice(assignableTypes = {ProductController.class, TaxonomyController.class, InventoryController.class,
         CartController.class, WishlistController.class, CheckoutController.class, CustomerAccountController.class,
-        PaymentController.class, VoucherController.class, VoucherManagementController.class})
+        PaymentController.class, VoucherController.class, VoucherManagementController.class,
+        ReviewController.class, ChatController.class})
 public class CatalogErrors {
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<?> rejected(ResponseStatusException error) {
@@ -30,7 +31,8 @@ public class CatalogErrors {
 
     @ExceptionHandler({MethodArgumentNotValidException.class, HandlerMethodValidationException.class,
             HttpMessageNotReadableException.class, MethodArgumentTypeMismatchException.class,
-            org.springframework.web.bind.MissingRequestHeaderException.class})
+            org.springframework.web.bind.MissingRequestHeaderException.class,
+            org.springframework.web.multipart.support.MissingServletRequestPartException.class})
     ResponseEntity<?> invalid() {
         return ResponseEntity.badRequest().body(Map.of("message", "Vui lòng kiểm tra định dạng và giá trị đã nhập."));
     }

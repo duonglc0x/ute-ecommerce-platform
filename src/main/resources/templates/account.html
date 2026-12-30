@@ -23,6 +23,42 @@
         <label>Xác nhận mật khẩu mới<input type="password" name="confirm" required autocomplete="new-password" minlength="10" maxlength="72"></label>
         <div><button class="ac-gold">Cập nhật mật khẩu</button></div>
     </form>
+    <dialog id="rv-compose" class="rv-dialog" aria-labelledby="rv-title">
+        <form class="ac-pad ac-stack" method="post">
+            <h2 id="rv-title">Đánh giá sản phẩm</h2>
+            <div class="rv-item"></div>
+            <fieldset>
+                <legend>Chọn số sao</legend>
+                <div class="rv-picker">
+                    <label th:each="n : ${#numbers.sequence(1, 5)}">
+                        <input type="radio" name="rating" th:value="${n}" th:aria-label="|${n} sao|" required>
+                        <svg aria-hidden="true" viewBox="0 0 24 24">
+                            <path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/>
+                        </svg>
+                    </label>
+                </div>
+            </fieldset>
+            <label>Nhận xét
+                <textarea name="comment" rows="4" maxlength="2000" placeholder="Chia sẻ trải nghiệm của bạn (tối đa 2.000 ký tự)"></textarea>
+            </label>
+            <div>
+                <label for="rv-files">Thêm ảnh (tùy chọn)</label>
+                <p id="rv-hint">Tối đa 5 ảnh JPEG, PNG hoặc WebP, mỗi ảnh tối đa 5 MB.</p>
+                <input id="rv-files" type="file" accept="image/jpeg,image/png,image/webp" multiple aria-describedby="rv-hint">
+                <div class="rv-previews"></div>
+            </div>
+            <p role="alert"></p>
+            <div class="ac-row">
+                <button type="button" data-cancel>Hủy</button>
+                <button class="ac-gold" type="submit">Gửi đánh giá</button>
+            </div>
+        </form>
+    </dialog>
+    <dialog id="rv-sent" class="rv-dialog ac-pad" aria-labelledby="rv-sent-title">
+        <h2 id="rv-sent-title">Đánh giá của bạn</h2>
+        <div class="rv-details"></div>
+        <form method="dialog"><button>Đóng</button></form>
+    </dialog>
     <dialog id="ac-dialog" aria-labelledby="ac-dialog-title">
         <form method="post" id="ac-address-form" class="ac-pad ac-stack">
             <h2 id="ac-dialog-title">Thêm địa chỉ mới</h2>

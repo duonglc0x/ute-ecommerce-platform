@@ -20,7 +20,8 @@ public final class CustomerAccount {
                          LocalDateTime createdAt) {}
     public record Notices(List<Notice> items, int page, int totalPages, long unread) {}
     public record Line(String productName, String variantName, String sku, String imageUrl,
-                       BigDecimal unitPrice, int quantity, BigDecimal totalPrice) {}
+                       BigDecimal unitPrice, int quantity, BigDecimal totalPrice, Long orderItemId,
+                       boolean canReview, boolean reviewed, Long reviewId) {}
     public record StatusEvent(String oldStatus, String newStatus, String note, LocalDateTime createdAt) {}
     public record Parcel(String shopName, String shopOrderCode, ShopOrderStatus status,
                          String carrier, String trackingNumber, List<Line> items, Long shopId,

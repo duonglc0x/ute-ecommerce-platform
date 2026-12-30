@@ -143,7 +143,17 @@
 			<scope>runtime</scope>
 		</dependency>
 
-		<!-- Cloudinary -->
+		<!-- Review and chat media, STOMP browser client -->
+		<dependency>
+			<groupId>com.twelvemonkeys.imageio</groupId>
+			<artifactId>imageio-webp</artifactId>
+			<version>3.12.0</version>
+		</dependency>
+		<dependency>
+			<groupId>org.webjars.npm</groupId>
+			<artifactId>stomp__stompjs</artifactId>
+			<version>7.1.0</version>
+		</dependency>
 		<dependency>
 			<groupId>com.cloudinary</groupId>
 			<artifactId>cloudinary-http5</artifactId>
