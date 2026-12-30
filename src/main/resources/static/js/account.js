@@ -1,5 +1,6 @@
 import {favorites, toggleFavorite, addToCart, profile as accountReady, wishlistReady, clearSession} from './basket.js';
 import {announce} from './site.js';
+import {showReview} from './reviews.js';
 
 const byId = id => document.getElementById(id);
 const content = byId('ac-content');
@@ -36,8 +37,9 @@ function login() {
 async function api(route, method = 'GET', body) {
     const headers = {};
     if (token) headers.Authorization = 'Bearer ' + token;
-    if (body) headers['Content-Type'] = 'application/json';
-    const response = await fetch('/api' + route, {method,headers,body:JSON.stringify(body)});
+    const multipart = body instanceof FormData;
+    if (body && !multipart) headers['Content-Type'] = 'application/json';
+    const response = await fetch('/api' + route, {method,headers,body:multipart ? body : JSON.stringify(body)});
     if (response.status === 401) {
         if (route === '/account/password') throw new Error('Mật khẩu hiện tại không đúng hoặc phiên đã hết hạn.');
         login();
@@ -50,7 +52,10 @@ async function api(route, method = 'GET', body) {
             404:'Không tìm thấy dữ liệu.',
             409:'Dữ liệu đã thay đổi. Vui lòng tải lại trang.'
         };
-        throw new Error(messages[response.status] || 'Không thể hoàn tất yêu cầu. Vui lòng thử lại sau.');
+        const details = multipart ? await response.json().catch(() => null) : null;
+        const error = new Error(details?.message || messages[response.status] || 'Không thể hoàn tất yêu cầu. Vui lòng thử lại sau.');
+        error.status = response.status;
+        throw error;
     }
     if (response.status === 204 || route === '/account/password') return;
     return response.json();
@@ -236,6 +241,111 @@ async function addresses() {
     });
 }
 
+function bindReviews(orders) {
+    const lines = orders.flatMap(order => order.shops.flatMap(parcel => parcel.items));
+    for (const line of lines) {
+        if (!line.canReview && !line.reviewed) continue;
+        const button = byId('rv-order-' + line.orderItemId);
+        handle(button, async () => {
+            if (!line.reviewId) return composeReview(line,button);
+            const dialog = byId('rv-sent');
+            // A slow response from a previously closed dialog cannot replace the active review.
+            const details = document.createElement('div');
+            dialog.querySelector('.rv-details').replaceChildren(details);
+            details.textContent = 'Đang tải đánh giá…';
+            dialog.showModal();
+            try {
+                const review = await api('/customer/reviews/' + line.reviewId);
+                if (dialog.open) showReview(details,review);
+            } catch {
+                details.textContent = 'Không tải được đánh giá. Hãy đóng và mở lại để thử lại.';
+            }
+        });
+    }
+}
+
+function composeReview(line, button) {
+    const dialog = byId('rv-compose');
+    const form = dialog.querySelector('form');
+    const submit = form.querySelector('[type=submit]');
+    const cancel = form.querySelector('[data-cancel]');
+    const picker = byId('rv-files');
+    const previews = form.querySelector('.rv-previews');
+    const error = form.querySelector('[role=alert]');
+    const files = new Map();
+    form.reset();
+    error.textContent = '';
+    form.querySelector('.rv-item').innerHTML = `${image(line.imageUrl)}
+        <div><strong>${escape(line.productName)}</strong><p>${escape(line.variantName || line.sku)}</p></div>`;
+    picker.onchange = () => {
+        error.textContent = '';
+        for (const file of picker.files) {
+            if (files.size >= 5 || !file.size || file.size > 5 * 1024 * 1024 ||
+                    (file.type && !['image/jpeg','image/png','image/webp'].includes(file.type))) {
+                error.textContent = 'Ảnh chưa được thêm. Hãy chọn tối đa 5 ảnh JPEG, PNG hoặc WebP hợp lệ, mỗi ảnh tối đa 5 MB.';
+                break;
+            }
+            const url = URL.createObjectURL(file);
+            files.set(url,file);
+            const preview = document.createElement('div');
+            preview.innerHTML = '<img alt="Ảnh đã chọn"><button type="button">Xóa</button>';
+            preview.querySelector('img').src = url;
+            const remove = preview.querySelector('button');
+            remove.setAttribute('aria-label','Xóa ảnh ' + file.name);
+            remove.onclick = () => {
+                URL.revokeObjectURL(url);
+                files.delete(url);
+                preview.remove();
+                error.textContent = '';
+                picker.focus();
+            };
+            previews.append(preview);
+        }
+        picker.value = '';
+    };
+    dialog.onclose = () => {
+        for (const url of files.keys()) URL.revokeObjectURL(url);
+        previews.replaceChildren();
+        form.reset();
+    };
+    cancel.onclick = () => dialog.close();
+    dialog.oncancel = event => { if (submit.disabled) event.preventDefault(); };
+    const sent = (id, message) => {
+        line.reviewId = id;
+        line.reviewed = true;
+        line.canReview = false;
+        button.textContent = 'Đã đánh giá · Xem lại';
+        button.classList.remove('ac-gold');
+        dialog.close();
+        announce(message);
+    };
+    form.onsubmit = async event => {
+        event.preventDefault();
+        if (submit.disabled) return;
+        error.textContent = '';
+        const data = new FormData(form);
+        data.set('orderItemId',line.orderItemId);
+        for (const file of files.values()) data.append('images',file);
+        const controls = [...form.elements];
+        controls.forEach(el => el.disabled = true);
+        submit.textContent = 'Đang gửi…';
+        try {
+            const review = await api('/customer/reviews','POST',data);
+            sent(review.id,'Cảm ơn bạn đã đánh giá sản phẩm.');
+        } catch (failure) {
+            if (failure.status === 409) {
+                const state = await api('/customer/order-items/' + line.orderItemId + '/review-eligibility').catch(() => null);
+                if (state?.reviewId) return sent(state.reviewId,'Sản phẩm này đã được đánh giá.');
+            }
+            error.textContent = failure instanceof TypeError ? 'Chưa thể xác nhận kết quả. Vui lòng kiểm tra kết nối.' : failure.message;
+        } finally {
+            controls.forEach(el => el.disabled = false);
+            submit.textContent = 'Gửi đánh giá';
+        }
+    };
+    dialog.showModal();
+}
+
 function parcelCard(parcel, detail = false) {
     return `<section class="ac-stack">
         <div class="ac-row"><strong>${escape(parcel.shopName)} · ${escape(parcel.shopOrderCode)}</strong>
@@ -243,7 +353,10 @@ function parcelCard(parcel, detail = false) {
         ${parcel.carrier ? `<p>Đơn vị vận chuyển · ${escape(parcel.carrier)} · ${escape(parcel.trackingNumber)}</p>` : ''}
         ${parcel.items.map(item => `<div class="ac-item">
             ${image(item.imageUrl)}
-            <div><strong>${escape(item.productName)}</strong><p>${escape(item.variantName || item.sku)} · ${currency(item.unitPrice)} × ${item.quantity}</p></div>
+            <div><strong>${escape(item.productName)}</strong><p>${escape(item.variantName || item.sku)} · ${currency(item.unitPrice)} × ${item.quantity}</p>
+                ${item.canReview || item.reviewed ? `<button type="button" id="rv-order-${item.orderItemId}"
+                    class="mt-2 ${item.canReview ? 'ac-gold' : ''}">${item.reviewed ? 'Đã đánh giá · Xem lại' : 'Đánh giá'}</button>` : ''}
+            </div>
             <strong class="ac-price">${currency(item.totalPrice)}</strong>
         </div>`).join('')}
         ${detail ? `<div class="ac-row"><span>Phí giao hàng · ${currency(parcel.shippingFee)}</span>
@@ -278,6 +391,7 @@ async function orders() {
             <button>Tìm kiếm</button>
         </form>
     </div>${cards || empty(q || status ? 'Không tìm thấy đơn hàng phù hợp' : 'Bạn chưa có đơn hàng nào',true)}${pager(rows.totalPages)}`;
+    bindReviews(rows.items);
 }
 
 function paymentHistory(info) {
@@ -327,6 +441,7 @@ async function detail() {
             <div class="ac-row ac-border"><b>Tổng thanh toán</b><strong class="ac-price">${currency(order.totalAmount)}</strong></div>
             ${info && info.amount !== order.totalAmount ? '<div class="ac-row"><b>Số tiền sau điều chỉnh</b><strong>' + currency(info.amount) + '</strong></div>' : ''}
         </div>`;
+    bindReviews([order]);
 }
 
 async function notifications() {

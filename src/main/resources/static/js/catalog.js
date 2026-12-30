@@ -4,11 +4,21 @@ const params = new URLSearchParams(location.search);
 import {element, getJson, photo, showPrices, showAvailability, productCard, favoriteControl} from './cards.js';
 import {addToCart, beginCheckout} from './basket.js';
 import {announce} from './site.js';
+import {showProductReviews} from './reviews.js';
 
 function link(text, url) {
     const anchor = element('a', text);
     anchor.href = url;
     return anchor;
+}
+
+function chatLink(anchor, product, share = false) {
+    anchor.href = '/account/messages?shopId=' + product.shopId + (share ? '&productId=' + product.id : '');
+    anchor.onclick = event => {
+        if (sessionStorage.getItem('ute-access')) return;
+        event.preventDefault();
+        location.assign('/login?next=' + encodeURIComponent(location.pathname + location.search));
+    };
 }
 
 function listUrl(query) {
@@ -126,6 +136,18 @@ function renderList({ items, totalElements, totalPages }, query, categories, bra
     byId('keyword').value = query.q || '';
     byId('results').textContent = `${totalElements} sản phẩm` + (query.q ? ` cho “${query.q}”` : '');
     byId('products').append(...items.map(productCard));
+    // The existing storefront uses catalog search for its shop link.
+    const fromShop = params.get('shopFrom');
+    if (/^[1-9]\d*$/.test(fromShop)) {
+        getJson('/api/catalog/products/' + fromShop).then(product => {
+            if (product.shopName !== query.q) return;
+            const action = element('a', 'Chat với ' + product.shopName);
+            action.id = 'shop-chat';
+            action.className = 'btn btn-outline-dark rounded-pill text-break';
+            chatLink(action, product);
+            byId('results').after(action);
+        }).catch(() => { /* The source product may have been unpublished. */ });
+    }
     if (!items.length) {
         const empty = byId('empty');
         if (Object.keys(query).some(key => key !== 'sort' && query[key])) {
@@ -170,7 +192,8 @@ function renderDetail(product, categories, brands, attributes) {
     }
     byId('name').textContent = product.name;
     byId('shop').textContent = product.shopName;
-    byId('shop').href = listUrl({q:product.shopName});
+    byId('shop').href = listUrl({q:product.shopName,shopFrom:product.id});
+    chatLink(byId('chat-now'), product, true);
     if (product.shortDescription) {
         byId('summary').textContent = product.shortDescription;
         byId('summary').hidden = false;
@@ -252,6 +275,7 @@ function renderDetail(product, categories, brands, attributes) {
         if (variant === selected) choose();
     }
     byId('detail').hidden = false;
+    showProductReviews(byId('review-feed'), byId('review-link'), product.id, getJson);
 }
 
 async function load() {

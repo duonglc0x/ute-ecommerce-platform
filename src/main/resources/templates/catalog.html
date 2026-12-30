@@ -9,6 +9,7 @@
     <link rel="stylesheet" th:href="@{/css/bootstrap.min.css}" href="/css/bootstrap.min.css">
     <link rel="stylesheet" th:href="@{/css/catalog.css}" href="/css/catalog.css">
     <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/reviews.css">
     <script type="module" th:src="@{/js/catalog.js}" src="/js/catalog.js"></script>
 </head>
 <body>
@@ -91,6 +92,7 @@
             <div>
                 <a id="maker" hidden></a>
                 <h1 id="name"></h1>
+                <a id="review-link" href="#product-reviews" hidden></a>
                 <p class="multiline" id="summary" hidden></p>
                 <div class="prices" id="price" aria-live="polite"></div>
                 <fieldset>
@@ -116,9 +118,13 @@
                     <button id="save-item">Yêu thích</button>
                 </div>
                 <p role="status" id="order-message"></p>
-                <div class="seller d-flex gap-2 align-items-center">
+                <div class="seller d-flex gap-2 align-items-center flex-wrap">
                     <svg aria-hidden="true" viewBox="0 0 24 24"><path d="M4 10v11h16V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM9 21v-6h6v6"/></svg>
                     <a id="shop"></a>
+                    <a id="chat-now" class="btn btn-outline-dark rounded-pill ms-auto px-3" href="/account/messages">
+                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H8l-5 4zM7 9h10M7 13h6"/></svg>
+                        Chat ngay
+                    </a>
                 </div>
             </div>
         </div>
@@ -129,6 +135,10 @@
         <section class="panel info" id="description" hidden>
             <h2>Mô tả sản phẩm</h2>
             <p class="multiline"></p>
+        </section>
+        <section class="panel info" id="product-reviews" aria-labelledby="review-title" tabindex="-1">
+            <h2 id="review-title">Đánh giá sản phẩm</h2>
+            <div id="review-feed"></div>
         </section>
     </article>
 </main>

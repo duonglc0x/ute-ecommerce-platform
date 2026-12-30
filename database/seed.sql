@@ -1,4 +1,5 @@
 -- UTECommerce development accounts. Run after database/utecommerce.sql.
+-- Optional demo data: run seed-demo.sql, then seed-payment-voucher.sql.
 -- Local development only: change these credentials before exposing the app.
 -- Shared initial password: Welcome@UTE2026
 -- admin@utecommerce.local | seller@utecommerce.local | customer@utecommerce.local

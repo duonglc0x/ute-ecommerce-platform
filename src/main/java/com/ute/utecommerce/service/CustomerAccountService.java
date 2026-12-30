@@ -23,6 +23,7 @@ public class CustomerAccountService {
     private final OrderRepository orders;
     private final OrderStatusHistoryRepository events;
     private final CustomerAccountRepository account;
+    private final ReviewRepository reviews;
 
     public List<AddressView> addresses(Long actor) {
         return addresses.findByUser_IdOrderByIsDefaultDescIdAsc(actor).stream().map(this::view).toList();
@@ -106,9 +107,17 @@ public class CustomerAccountService {
         if (rows.isEmpty()) return List.of();
         var parcels = account.parcels(rows.stream().map(Order::getId).toList());
         var ids = parcels.stream().map(ShopOrder::getId).toList();
-        var lines = account.lines(ids).stream().collect(Collectors.groupingBy(i -> i.getShopOrder().getId(),
-                Collectors.mapping(i -> new Line(i.getProductName(),i.getVariantName(),i.getSku(),i.getImageUrl(),
-                        i.getUnitPrice(),i.getQuantity(),i.getTotalPrice()),Collectors.toList())));
+        Map<Long,Long> reviewIds = ids.isEmpty() ? Map.of() : reviews.linksForParcels(ids).stream()
+                .collect(Collectors.toMap(ReviewRepository.Link::getItemId, ReviewRepository.Link::getReviewId));
+        Map<Long,List<Line>> lines = new HashMap<>();
+        for (var item : account.lines(ids)) {
+            var parcel = item.getShopOrder();
+            var state = ReviewService.eligibility(parcel.getStatus(), reviewIds.get(item.getId()));
+            lines.computeIfAbsent(parcel.getId(), key -> new ArrayList<>()).add(new Line(
+                    item.getProductName(), item.getVariantName(), item.getSku(), item.getImageUrl(),
+                    item.getUnitPrice(), item.getQuantity(), item.getTotalPrice(), item.getId(),
+                    state.canReview(), state.reviewed(), state.reviewId()));
+        }
         Map<Long,Shipment> shipping = new HashMap<>();
         Map<Long,List<StatusEvent>> timeline = new HashMap<>();
         if (detail && !ids.isEmpty()) {

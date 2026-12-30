@@ -33,6 +33,11 @@ public class CatalogPages {
         return "favorites";
     }
 
+    @GetMapping("/account/messages")
+    String messages() {
+        return "messages";
+    }
+
     @GetMapping({"/admin", "/admin/orders", "/admin/orders/{id:[0-9]+}", "/admin/users",
             "/admin/promotions", "/admin/chat", "/admin/reviews", "/admin/reports"})
     String admin() {

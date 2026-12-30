@@ -5,7 +5,6 @@ import java.time.LocalDateTime;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
 @Table(name = "messages")
@@ -36,9 +35,13 @@ public class Message {
     @Column(name = "media_public_id", length = 255)
     private String mediaPublicId;
 
-    @CreationTimestamp
     @Column(name = "created_at", nullable = false, columnDefinition = "DATETIME(6)", updatable = false)
     private LocalDateTime createdAt;
+
+    @PrePersist
+    private void timestamp() {
+        if (createdAt == null) createdAt = LocalDateTime.now();
+    }
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumns({

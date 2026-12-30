@@ -1,4 +1,6 @@
 import {icon, consoleLinks} from './portal.js';
+import {showSellerReviews} from './reviews.js';
+import {watchChatBadge, mountChat, disconnectChat} from './chat.js';
 import {byId, esc, money, number, image, field, area, choices, select,
     titleFields, autoSlug, modal, button} from './manage-ui.js';
 import {editProduct, reviewProduct} from './product-editor.js';
@@ -7,6 +9,8 @@ import {voucherActions, voucherCells} from './manage-vouchers.js';
 
 const screens = {
     products: ['Sản phẩm', 'Quản lý sản phẩm và biến thể của cửa hàng.', 'Thêm sản phẩm', 'SELLER'],
+    shopReviews: ['Đánh giá sản phẩm', 'Xem nhận xét và phản hồi khách đã mua hàng.', null, 'SELLER'],
+    messages: ['Tin nhắn khách hàng', 'Trò chuyện trực tiếp với khách hàng của cửa hàng.', null, 'SELLER'],
     inventory: ['Tồn kho', 'Theo dõi số lượng khả dụng và lịch sử nhập xuất theo SKU.', null, 'SELLER'],
     categories: ['Danh mục', 'Sắp xếp danh mục theo cấp và quản lý hiển thị trên sàn.', 'Thêm danh mục', 'ADMIN'],
     brands: ['Thương hiệu', 'Quản lý tên, hình ảnh và trạng thái thương hiệu.', 'Thêm thương hiệu', 'ADMIN'],
@@ -28,8 +32,12 @@ const urls = { vouchers:'/admin/vouchers', shopVouchers:'/seller/vouchers',
 let token = sessionStorage.getItem('ute-access');
 let current, page, data, records;
 let revision = 0;
+let leaveChat;
 
 function signOut(message = '') {
+    leaveChat?.();
+    leaveChat = null;
+    disconnectChat();
     ++revision;
     token = null;
     sessionStorage.removeItem('ute-access');
@@ -73,6 +81,11 @@ async function enter() {
     byId('menu').innerHTML = consoleLinks(account.roles).map(([key,label,url]) => sections.includes(key)
         ? `<button data-tab="${key}">${icon(key)}${label}</button>`
         : `<a href="${url}">${icon(key)}${label}</a>`).join('');
+    if (account.roles.includes('SELLER')) {
+        byId('menu').querySelector('[data-tab="messages"]').insertAdjacentHTML('beforeend',
+            '<span class="badge text-bg-danger" data-chat-unread hidden></span>');
+        watchChatBadge('SELLER');
+    }
     window.onhashchange = () => {
         const key = location.hash.slice(1);
         if (token && sections.includes(key) && key !== current) openScreen(key);
@@ -120,6 +133,9 @@ function notice(text, error = false) {
 }
 
 function openScreen(key) {
+    leaveChat?.();
+    leaveChat = null;
+    results.replaceChildren();
     current = key;
     page = 0;
     history.replaceState(null,'','#' + key);
@@ -137,6 +153,16 @@ function openScreen(key) {
     byId('new-item').hidden = !add;
     byId('new-item').innerHTML = icon('add') + (add || '');
     filters.reset();
+    filters.hidden = key === 'shopReviews' || key === 'messages';
+    if (filters.hidden) {
+        ++revision;
+        byId('metrics').replaceChildren();
+        results.removeAttribute('aria-busy');
+        notice('');
+        if (key === 'shopReviews') showSellerReviews(results, api, modal, notice);
+        else leaveChat = mountChat(results, 'SELLER', Number(sessionStorage.getItem('ute-user-id')));
+        return;
+    }
     filters.elements.q.placeholder = voucherTab(key) ? 'Tìm mã giảm giá' : urls[key] ? 'Tìm tên sản phẩm hoặc SKU' : 'Tìm tên hoặc mã';
     const statuses = voucherTab(key) ? ['ACTIVE','INACTIVE'] : key === 'products' ? ['DRAFT','ACTIVE','INACTIVE']
         : key === 'review' ? ['PENDING','APPROVED','REJECTED'] : [];
@@ -350,6 +376,7 @@ function handle(action,row) {
 
 byId('new-item').onclick = () => handle('new');
 results.onclick = event => {
+    if (filters.hidden) return;
     const target = event.target.closest('[data-action]');
     if (!target || results.getAttribute('aria-busy')) return;
     handle(target.dataset.action,records[target.closest('tr')?.dataset.index]);

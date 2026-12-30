@@ -33,7 +33,7 @@
 .ute-actions a { position: relative; width: 42px; height: 42px; display: inline-grid; place-items: center; flex: 0 0 auto; border: 1px solid #e6e5e2; border-radius: 50%; background: #faf9f7; color: #58647a; }
 .ute-actions a:hover { border-color: #cfb472; background: #fffdf8; color: #98701d; }
 .ute-actions a svg { width: 20px; height: 20px; }
-#ute-count, #ute-saved { position: absolute; top: -4px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px; background: #95701f; color: #fff; font-size: 10px; line-height: 1; box-shadow: 0 0 0 2px #fff; }
+#ute-count, #ute-saved, #ute-unread { position: absolute; top: -4px; right: -3px; min-width: 18px; height: 18px; padding: 0 4px; display: grid; place-items: center; border-radius: 999px; background: #95701f; color: #fff; font-size: 10px; line-height: 1; box-shadow: 0 0 0 2px #fff; }
 #ute-notice:not(:empty) { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #18243b; color: white; border: 1px solid #d4a62a; border-radius: 10px; padding: 12px 20px; box-shadow: 0 6px 22px #18243b25; width: max-content; max-width: 94vw; }
 .ute-foot { background: #f5f2eb; color: #34415a; border-top: 3px solid #d4a62a; padding: 36px 0 20px; margin-top: auto; }
 .ute-links { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); gap: 20px; align-items: start; }
