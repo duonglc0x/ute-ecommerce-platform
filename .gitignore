@@ -42,7 +42,8 @@ skills-lock.json
 skills
 doc
 codex-skills
-docs
+/docs/*
+
 
 # Local demo sign-in details
 /TAI-KHOAN-DEMO.md

@@ -14,7 +14,9 @@ public class SellerAccess {
     private final ShopRepository shops;
 
     public Shop requireShop(Long userId) {
-        return shops.findByOwner_Id(userId)
+        var shopForActor = org.springframework.transaction.support.TransactionSynchronizationManager
+                .isCurrentTransactionReadOnly() ? shops.findByOwner_Id(userId) : shops.lockByOwnerId(userId);
+        return shopForActor
                 .filter(shop -> shop.getStatus() == ShopStatus.ACTIVE)
                 .orElseThrow(() -> new ResponseStatusException(FORBIDDEN, "Tài khoản cần có cửa hàng đang hoạt động."));
     }

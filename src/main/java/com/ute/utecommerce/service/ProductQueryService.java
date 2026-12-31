@@ -28,20 +28,37 @@ public class ProductQueryService {
     private final VariantAttributeValueRepository links;
     private final TaxonomyService taxonomy;
     private final SellerAccess sellers;
+    private final ShopRepository shops;
 
-    public Results<Item> catalog(String q, Long categoryId, Long brandId, BigDecimal min, BigDecimal max,
+    private Shop activeShop(String slug) {
+        return shops.findBySlug(slug)
+                .filter(s -> s.getStatus() == com.ute.utecommerce.constant.ShopStatus.ACTIVE)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Cửa hàng không hoạt động."));
+    }
+
+    public Storefront storefront(String slug) {
+        var shop = activeShop(slug);
+        var categories = taxonomy.activeCategoryIds(null);
+        var reviews = shops.visibleReviews(shop.getId());
+        long count = categories.isEmpty() ? 0 : search.visibleProducts(shop.getId(), categories);
+        return new Storefront(shop.getId(), shop.getName(), shop.getSlug(), shop.getDescription(),
+                shop.getLogoUrl(), shop.getBannerUrl(), shop.getCreatedAt(), count, reviews.getTotal(), reviews.getAverage());
+    }
+
+    public Results<Item> catalog(String slug, String q, Long categoryId, Long brandId, BigDecimal min, BigDecimal max,
                                  boolean inStock, boolean discounted, String sort, int page) {
+        Long shopId = slug == null ? null : activeShop(slug).getId();
         if (min != null && max != null && min.compareTo(max) > 0) {
             throw new ResponseStatusException(BAD_REQUEST, "Khoảng giá không hợp lệ.");
         }
         var categories = taxonomy.activeCategoryIds(categoryId);
         if (categories.isEmpty()) return new Results<>(List.of(), 0, 0);
-        var ids = search.search(q.strip(), categories, brandId, min, max, inStock, discounted, sort, PageRequest.of(page, 12));
+        var ids = search.search(q.strip(), categories, brandId, min, max, inStock, discounted, shopId, sort, PageRequest.of(page, 12));
         if (ids.isEmpty()) return new Results<>(List.of(), ids.getTotalPages(), ids.getTotalElements());
         var byId = products.findByIdIn(ids.getContent()).stream()
                 .collect(Collectors.toMap(Product::getId, Function.identity()));
         var ordered = ids.stream().map(byId::get).filter(Objects::nonNull).toList();
-        var matches = search.matchingVariants(ids.getContent(), q.strip(), categories, brandId, min, max, inStock, discounted);
+        var matches = search.matchingVariants(ids.getContent(), q.strip(), categories, brandId, min, max, inStock, discounted, shopId);
         return new Results<>(items(ordered, matches, true), ids.getTotalPages(), ids.getTotalElements());
     }
 
@@ -111,7 +128,7 @@ public class ProductQueryService {
                 .map(v -> new Variant(v.getId(), v.getSku(), v.getName(), v.getPrice(), v.getOriginalPrice(),
                         available(v), v.getWeightGram(), v.getImageUrl(), v.getStatus(),
                         attributes.getOrDefault(v.getId(), List.of()))).toList();
-        return new Detail(id, p.getName(), p.getSlug(), p.getShop().getId(), p.getShop().getName(), p.getCategory().getId(), brandId(p),
+        return new Detail(id, p.getName(), p.getSlug(), p.getShop().getId(), p.getShop().getName(), p.getShop().getSlug(), p.getCategory().getId(), brandId(p),
                 p.getShortDescription(), p.getDescription(), p.getStatus(), p.getApprovalStatus(),
                 published ? null : p.getRejectionReason(), p.getUpdatedAt(), photos, specs, skus);
     }

@@ -22,14 +22,64 @@ const paths = {
 };
 paths.vouchers = paths.shopVouchers = paths.promotions;
 paths.messages = paths.chat;
+paths.shopProfile = paths.store;
+paths.manager = paths.review;
 paths.shopReviews = paths.reviews;
 export const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
+
+export function landingPage(roles) {
+    if (roles.includes('ADMIN')) return '/admin';
+    if (roles.includes('MANAGER')) return '/manager';
+    if (roles.includes('SELLER')) return '/manage';
+    return '/';
+}
+
+// Session storage remains the same source as the account, catalog and admin clients.
+export async function portalRequest(path, method = 'GET', body) {
+    const token = sessionStorage.getItem('ute-access');
+    function login() {
+        location.replace('/login?next=' + encodeURIComponent(location.pathname + location.search + location.hash));
+        throw new Error('Vui lòng đăng nhập để tiếp tục.');
+    }
+    if (!token) login();
+    const headers = {Authorization:'Bearer ' + token};
+    if (body && !(body instanceof FormData)) {
+        headers['Content-Type'] = 'application/json';
+        body = JSON.stringify(body);
+    }
+    let response;
+    try {
+        response = await fetch('/api/' + path, {method,headers,body,cache:'no-store'});
+    } catch {
+        throw new Error('Không thể kết nối. Vui lòng thử lại.');
+    }
+    const result = await response.json().catch(() => null);
+    if (token !== sessionStorage.getItem('ute-access')) throw new Error('Phiên đăng nhập đã thay đổi.');
+    if (response.status === 401) {
+        sessionStorage.removeItem('ute-access');
+        sessionStorage.removeItem('ute-user-id');
+        login();
+    }
+    if (!response.ok) {
+        const errors = {
+            400:'Vui lòng kiểm tra lại thông tin.',
+            403:'Tài khoản không có quyền thực hiện thao tác này.',
+            404:'Không tìm thấy dữ liệu.',
+            409:'Dữ liệu đã thay đổi. Vui lòng tải lại trang.',
+            413:'Ảnh quá lớn. Vui lòng chọn ảnh nhỏ hơn.'
+        };
+        throw new Error(result?.message || errors[response.status] || 'Không thể hoàn tất yêu cầu. Vui lòng thử lại.');
+    }
+    return result;
+}
 
 export function consoleLinks(roles) {
     const admin = roles.includes('ADMIN');
     const pages = [];
     if (admin) pages.push(['dashboard','Tổng quan','/admin']);
+    if (admin || roles.includes('MANAGER')) pages.push(['manager','Trung tâm vận hành','/manager']);
     if (roles.includes('SELLER')) pages.push(
+        ['shopProfile','Thông tin cửa hàng','/manage#shopProfile'],
         ['products','Sản phẩm','/manage#products'], ['inventory','Tồn kho','/manage#inventory'],
         ['shopVouchers','Mã giảm giá shop','/manage#shopVouchers'],
         ['shopReviews','Đánh giá sản phẩm','/manage#shopReviews'],
@@ -44,4 +94,27 @@ export function consoleLinks(roles) {
         ['chat','Chat hỗ trợ','/admin/chat'], ['reports','Báo cáo','/admin/reports']
     );
     return pages;
+}
+
+export function mountDrawer() {
+    const el = id => document.getElementById(id);
+    function drawer(open) {
+        el('sidebar').classList.toggle('open',open);
+        el('shade').hidden = !open;
+        el('menu').setAttribute('aria-expanded', String(open));
+        document.querySelector('header').inert = open;
+        el('content').inert = open;
+        if (open) el('sidebar').querySelector('a').focus();
+        else el('menu').focus();
+    }
+    el('menu').onclick = () => drawer(true);
+    el('shade').onclick = () => drawer(false);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el('shade').hidden) drawer(false); });
+    matchMedia('(min-width:1024px)').onchange = () => drawer(false);
+}
+
+export function table(headers, rows) {
+    if (!rows.length) return '<p class="empty">Chưa có dữ liệu phù hợp.</p>';
+    return `<div class="scroller" tabindex="0"><table><thead><tr>${headers.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead>
+        <tbody>${rows.map(row => '<tr>' + row.map((cell,i) => `<td data-label="${headers[i]}"><div>${cell}</div></td>`).join('') + '</tr>').join('')}</tbody></table></div>`;
 }

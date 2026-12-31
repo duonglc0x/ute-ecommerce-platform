@@ -15,8 +15,18 @@ import org.springframework.web.server.ResponseStatusException;
 @RestControllerAdvice(assignableTypes = {ProductController.class, TaxonomyController.class, InventoryController.class,
         CartController.class, WishlistController.class, CheckoutController.class, CustomerAccountController.class,
         PaymentController.class, VoucherController.class, VoucherManagementController.class,
-        ReviewController.class, ChatController.class})
+        ReviewController.class, ChatController.class, AuditLogController.class,
+        ShopController.class, ManagerOperationsController.class})
 public class CatalogErrors {
+    // Multipart limits may be reached before MVC resolves a controller.
+    @RestControllerAdvice
+    static class UploadErrors {
+        @ExceptionHandler(org.springframework.web.multipart.MaxUploadSizeExceededException.class)
+        ResponseEntity<?> tooLarge() {
+            return ResponseEntity.status(413).body(Map.of("message", "Tệp tải lên vượt quá giới hạn cho phép."));
+        }
+    }
+
     @ExceptionHandler(ResponseStatusException.class)
     ResponseEntity<?> rejected(ResponseStatusException error) {
         return ResponseEntity.status(error.getStatusCode()).body(Map.of("message",

@@ -1,3 +1,5 @@
+import {landingPage} from './portal.js';
+
 const get = id => document.getElementById(id);
 const mode = location.pathname.slice(1);
 const screens = {
@@ -121,13 +123,13 @@ form.onsubmit = async event => {
             const {accessToken,expiresIn} = await response.json();
             const profile = await fetch('/api/account',{headers:{Authorization:'Bearer ' + accessToken}});
             if (!profile.ok) throw new Error('Không tải được tài khoản. Vui lòng đăng nhập lại.');
-            const {id} = await profile.json();
+            const {id,roles} = await profile.json();
             sessionStorage.setItem('ute-access',accessToken);
             sessionStorage.setItem('ute-user-id',String(id));
             sessionStorage.setItem('ute-merge',String(id));
             sessionStorage.setItem('ute-shop:' + id + ':expires',String(Date.now() + expiresIn * 1000));
             sessionStorage.removeItem('ute-pending-email');
-            location.replace(destination);
+            location.replace(next ? destination : landingPage(roles));
             return;
         }
         sessionStorage.setItem('ute-pending-email',body.email);

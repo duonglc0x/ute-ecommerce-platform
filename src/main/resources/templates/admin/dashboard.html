@@ -12,8 +12,8 @@
 </head>
 <body>
 <a href="#content" class="skip">Đến nội dung chính</a>
-<aside id="sidebar" aria-label="Điều hướng quản trị">
-    <a class="brand" href="/admin"><span id="store"></span><div>UTECommerce<small>Admin Portal</small></div></a>
+<aside id="sidebar" aria-label="Điều hướng quản lý" th:fragment="sidebar">
+    <a class="brand" th:href="${portalHome ?: '/admin'}"><span id="store"></span><div>UTECommerce<small th:text="${portalTitle ?: 'Admin Portal'}">Admin Portal</small></div></a>
     <nav id="nav" aria-label="Chức năng"></nav>
     <div class="sidebar-foot">
         <a href="/products">Xem cửa hàng</a>

@@ -265,4 +265,4 @@ CREATE TABLE system_settings (
 -- payout bank account ownership, and conversation membership eligibility.
 -- Stock reservation and stock counters must be updated atomically; lock variant rows or use version.
 -- Do not store credentials, payment secrets, raw tokens or sensitive audit payloads.
--- Bootstrap roles CUSTOMER, SELLER, ADMIN separately if needed.
+-- Bootstrap CUSTOMER, SELLER, MANAGER and ADMIN separately (see seed.sql for development).

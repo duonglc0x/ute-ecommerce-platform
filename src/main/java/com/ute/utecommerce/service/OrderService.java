@@ -32,6 +32,7 @@ public class OrderService {
     private final CommissionConfigRepository commissions;
     private final InventoryService inventory;
     private final CheckoutService checkout;
+    private final ShopRepository shops;
 
     // Match CartService and address writes: lock the buyer first. READ_COMMITTED prevents a
     // pre-lock snapshot of the catalog being used after waiting for a concurrent stock change.
@@ -56,6 +57,11 @@ public class OrderService {
         // Read only scalar IDs until the ordered FOR UPDATE has loaded current variant versions.
         var skuIds = cartItems.selectedVariantIds(cart.getId(), ids);
         if (skuIds.size() != ids.size()) throw CheckoutService.missingItems();
+        // Lock shops before SKUs so suspension cannot commit between repricing and placing this order.
+        if (shops.lockForCheckout(skuIds).stream()
+                .anyMatch(s -> s.getStatus() != com.ute.utecommerce.constant.ShopStatus.ACTIVE)) {
+            throw new ResponseStatusException(CONFLICT, "Cửa hàng đã ngừng hoạt động.");
+        }
         var locked = variants.lockForCheckout(skuIds).stream()
                 .collect(Collectors.toMap(ProductVariant::getId, v -> v));
         if (locked.size() != skuIds.size()) throw CheckoutService.missingItems();

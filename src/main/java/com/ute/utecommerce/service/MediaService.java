@@ -38,11 +38,25 @@ public class MediaService {
         if (files == null || files.isEmpty()) return List.of();
         if (files.size() > 5) throw new ResponseStatusException(BAD_REQUEST, "Chỉ được gửi tối đa 5 ảnh.");
         var checked = files.stream().map(MediaService::validate).toList();
-        return checked.stream().map(bytes -> upload(bytes, false)).toList();
+        return checked.stream().map(bytes -> upload(bytes, "utecommerce/reviews/", "upload")).toList();
     }
 
     public Asset chat(MultipartFile file) {
-        return upload(validate(file), true);
+        return upload(validate(file), "utecommerce/chat/", "authenticated");
+    }
+
+    public enum ShopImage { LOGO, BANNER }
+
+    Asset shopImage(Long shopId, ShopImage kind, MultipartFile file, String previousId) {
+        String folder = "utecommerce/shops/" + (kind == ShopImage.LOGO ? "logos/" : "banners/") + shopId + "/";
+        Asset saved = file == null ? null : upload(validate(file), folder, "upload");
+        // A legacy/shared URL or an ID outside this shop's namespace is never destroyed.
+        if (previousId != null && previousId.startsWith(folder)
+                && previousId.substring(folder.length()).matches("[0-9a-f-]{36}")) {
+            requireCloud();
+            destroyOnCompletion(previousId, "upload", TransactionSynchronization.STATUS_COMMITTED);
+        }
+        return saved;
     }
 
     public String chatUrl(String publicId) {
@@ -76,23 +90,30 @@ public class MediaService {
         }
     }
 
-    private Asset upload(byte[] bytes, boolean chat) {
+    private void requireCloud() {
         if (cloud == null) throw new ResponseStatusException(SERVICE_UNAVAILABLE,
-                "Chưa cấu hình Cloudinary. Bạn vẫn có thể gửi văn bản mà không đính kèm ảnh.");
-        String id = (chat ? "utecommerce/chat/" : "utecommerce/reviews/") + UUID.randomUUID();
-        String type = chat ? "authenticated" : "upload";
-        // Never destroy an ID supplied by the client. The transaction owns only this fresh UUID.
+                "Cần cấu hình tên tài khoản, API Key và API Secret của Cloudinary trên máy chủ. "
+                + "Bạn vẫn có thể gửi thông tin mà không thay đổi ảnh.");
+    }
+
+    private void destroyOnCompletion(String id, String type, int expectedStatus) {
         TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
             @Override
             public void afterCompletion(int status) {
-                if (status != STATUS_ROLLED_BACK) return;
+                if (status != expectedStatus) return;
                 try {
                     cloud.uploader().destroy(id, Map.of("resource_type", "image", "type", type));
                 } catch (Exception ignored) {
-                    log.warn("Could not remove rolled-back Cloudinary upload {}", id);
+                    log.warn("Could not remove Cloudinary upload {}", id);
                 }
             }
         });
+    }
+
+    private Asset upload(byte[] bytes, String folder, String type) {
+        requireCloud();
+        String id = folder + UUID.randomUUID();
+        destroyOnCompletion(id, type, TransactionSynchronization.STATUS_ROLLED_BACK);
         try {
             var result = cloud.uploader().upload(bytes, Map.of("resource_type", "image", "type", type,
                     "public_id", id, "overwrite", false, "allowed_formats", List.of("jpg", "jpeg", "png", "webp")));

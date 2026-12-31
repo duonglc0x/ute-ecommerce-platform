@@ -2,12 +2,14 @@ package com.ute.utecommerce.service;
 
 import com.ute.utecommerce.constant.ApprovalStatus;
 import com.ute.utecommerce.constant.ProductStatus;
+import com.ute.utecommerce.constant.ShopStatus;
 import com.ute.utecommerce.dto.Products.*;
 import com.ute.utecommerce.entity.*;
 import com.ute.utecommerce.repository.*;
 import java.time.LocalDateTime;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -27,6 +29,7 @@ public class ProductService {
     private final TaxonomyService taxonomy;
     private final VariantService options;
     private final ProductQueryService queries;
+    private final AuditLogService audit;
 
     public Detail save(Long actor, Long id, Edit edit) {
         Shop shop = sellers.requireShop(actor);
@@ -65,25 +68,60 @@ public class ProductService {
         product.setDeletedAt(LocalDateTime.now());
     }
 
+    @PreAuthorize("hasAnyRole('MANAGER','ADMIN') and #actor == authentication.principal")
     public Detail review(Long actor, Long id, Decision decision) {
-        Product p = products.lockForEdit(id).orElseThrow(ProductQueryService::missing);
-        if (p.getShop().getOwner().getId().equals(actor)) {
-            throw new ResponseStatusException(FORBIDDEN, "Bạn không thể tự duyệt sản phẩm của mình.");
-        }
-        checkRevision(p, decision.updatedAt());
+        Product p = lockForModeration(actor, id, decision.updatedAt());
         if (p.getStatus() != ProductStatus.ACTIVE || p.getApprovalStatus() != ApprovalStatus.PENDING) {
             throw new ResponseStatusException(CONFLICT, "Sản phẩm không ở trạng thái chờ duyệt.");
         }
         boolean reject = decision.approvalStatus() == ApprovalStatus.REJECTED;
-        if (decision.approvalStatus() == ApprovalStatus.PENDING ||
-                (reject && (decision.reason() == null || decision.reason().isBlank()))) {
-            throw new ResponseStatusException(BAD_REQUEST, "Hãy duyệt hoặc ghi rõ lý do từ chối.");
+        if (!reject && decision.approvalStatus() != ApprovalStatus.APPROVED) {
+            throw new ResponseStatusException(BAD_REQUEST, "Hãy duyệt hoặc từ chối sản phẩm.");
         }
-        if (!reject) checkClassification(p.getCategory().getId(), p.getBrand() == null ? null : p.getBrand().getId());
+        if (!reject) checkPublishable(p);
+        p.setRejectionReason(reject ? ManagerReason.require(decision.reason()) : null);
         p.setApprovalStatus(decision.approvalStatus());
-        p.setRejectionReason(reject ? decision.reason().strip() : null);
         products.flush();
+        audit.record(actor, reject ? "PRODUCT_REJECTED" : "PRODUCT_APPROVED", "PRODUCT", id,
+                "PENDING", p.getApprovalStatus().name(), p.getRejectionReason());
         return queries.detail(p, false);
+    }
+
+    @PreAuthorize("hasAnyRole('MANAGER','ADMIN') and #actor == authentication.principal")
+    public Detail setVisibility(Long actor, Long id, LocalDateTime revision, boolean visible, String reason) {
+        Product p = lockForModeration(actor, id, revision);
+        // Seller edits always reset approval to PENDING. Never restore a seller's paused listing.
+        boolean hidden = p.getStatus() == ProductStatus.INACTIVE && p.getRejectionReason() != null;
+        if (p.getApprovalStatus() != ApprovalStatus.APPROVED ||
+                (visible ? !hidden : p.getStatus() != ProductStatus.ACTIVE)) {
+            throw new ResponseStatusException(CONFLICT, "Trạng thái hiện tại không cho phép thao tác này.");
+        }
+        if (visible) checkPublishable(p);
+        p.setRejectionReason(visible ? null : ManagerReason.require(reason));
+        p.setStatus(visible ? ProductStatus.ACTIVE : ProductStatus.INACTIVE);
+        products.flush();
+        audit.record(actor, visible ? "PRODUCT_RESTORED" : "PRODUCT_HIDDEN", "PRODUCT", id,
+                visible ? "HIDDEN" : "APPROVED", visible ? "APPROVED" : "HIDDEN", p.getRejectionReason());
+        return queries.detail(p, false);
+    }
+
+    private Product lockForModeration(Long actor, Long id, LocalDateTime revision) {
+        Product p = products.lockForEdit(id).orElseThrow(ProductQueryService::missing);
+        if (p.getShop().getOwner().getId().equals(actor)) {
+            throw new ResponseStatusException(FORBIDDEN, "Bạn không thể tự duyệt sản phẩm của mình.");
+        }
+        checkRevision(p, revision);
+        return p;
+    }
+
+    private void checkPublishable(Product p) {
+        if (p.getShop().getStatus() != ShopStatus.ACTIVE) {
+            throw new ResponseStatusException(CONFLICT, "Cửa hàng chưa hoạt động hoặc đang tạm ngưng.");
+        }
+        checkClassification(p.getCategory().getId(), p.getBrand() == null ? null : p.getBrand().getId());
+        if (variants.findByProduct_IdAndStatusOrderByIdAsc(p.getId(), "ACTIVE").isEmpty()) {
+            throw new ResponseStatusException(CONFLICT, "Sản phẩm cần có ít nhất một biến thể đang hoạt động.");
+        }
     }
 
     private void checkClassification(Long categoryId, Long brandId) {

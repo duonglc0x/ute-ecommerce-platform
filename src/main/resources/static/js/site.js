@@ -20,6 +20,13 @@ function updateBasket() {
 }
 
 async function initHeader() {
+    const path = location.pathname;
+    document.querySelectorAll('.ute-primary a').forEach(link => {
+        const href = link.getAttribute('href');
+        const active = href === '/' ? path === '/' : path === href || path.startsWith(href + '/');
+        if (active) link.setAttribute('aria-current', 'page');
+        else link.removeAttribute('aria-current');
+    });
     const warnings = [];
     window.addEventListener('basket-warning', event => {
         warnings.push(event.detail);
@@ -68,18 +75,25 @@ async function initHeader() {
         }
     }
     updateBasket();
-    document.querySelectorAll('[data-ute-role]').forEach(a => a.hidden = !me.roles.includes(a.dataset.uteRole));
+    document.querySelectorAll('[data-ute-role]').forEach(a => {
+        a.hidden = !a.dataset.uteRole.split(' ').some(role => me.roles.includes(role));
+    });
+    document.querySelectorAll('[data-sell]').forEach(a => {
+        a.hidden = !me.roles.includes('CUSTOMER') || me.roles.includes('SELLER');
+    });
     if (!me.roles.includes('CUSTOMER')) {
         document.querySelectorAll('.ac-menu a[href="/account/addresses"],.ac-menu a[href="/account/notifications"],.ac-menu a[href="/account/orders"]')
             .forEach(link => link.hidden = true);
         const admin = me.roles.includes('ADMIN');
+        const manager = me.roles.includes('MANAGER');
         document.querySelectorAll('a[href="/account/orders"]').forEach(link => {
+            if (link.matches('.ute-track')) link.hidden = true;
             if (link.hidden) return;
-            link.href = admin ? '/admin/orders' : '/manage#products';
+            link.href = admin ? '/admin/orders' : manager ? '/manager/orders' : '/manage#products';
             const title = link.querySelector('strong') || link;
-            title.textContent = admin ? 'Quản lý đơn hàng' : 'Kênh bán hàng';
+            title.textContent = admin ? 'Quản lý đơn hàng' : manager ? 'Theo dõi đơn hàng' : 'Kênh người bán';
             const caption = link.querySelector('span');
-            if (caption) caption.textContent = admin ? 'Tra cứu đơn trên sàn' : 'Quản lý sản phẩm và kho';
+            if (caption) caption.textContent = admin || manager ? 'Tra cứu đơn trên sàn' : 'Quản lý sản phẩm và kho';
         });
     }
 }

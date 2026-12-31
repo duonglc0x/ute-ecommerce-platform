@@ -59,6 +59,9 @@ public class VoucherService {
             var voucher = byCode.get(normalize(shopCodes.get(group.shopId())));
             if (voucher == null) continue;
             if (voucher.getShop() == null || !group.shopId().equals(voucher.getShop().getId())) throw wrongScope();
+            if (voucher.getShop().getStatus() != com.ute.utecommerce.constant.ShopStatus.ACTIVE) {
+                throw new ResponseStatusException(CONFLICT, "Cửa hàng đã ngừng hoạt động.");
+            }
             var eligible = eligibleLines(group, restrictions.get(voucher.getId()), Map.of());
             var amount = VoucherMath.discount(voucher, eligible.values());
             lineDiscounts.putAll(VoucherMath.split(amount, eligible));

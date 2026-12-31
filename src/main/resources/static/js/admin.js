@@ -1,4 +1,4 @@
-import {icon, consoleLinks} from './portal.js';
+import {icon, consoleLinks, mountDrawer, table} from './portal.js';
 
 const el = id => document.getElementById(id);
 const escapeText = value => String(value ?? '').replace(/[&<>"']/g, c => ({
@@ -14,7 +14,7 @@ const labels = {
     HIDDEN:'Đã ẩn', PAID:'Đã thanh toán', SUCCESS:'Đã thanh toán', FAILED:'Thất bại', CANCELLED:'Đã hủy',
     UNPAID:'Chưa thanh toán', REFUNDED:'Đã hoàn tiền', PARTIALLY_REFUNDED:'Hoàn một phần', COMPLETED:'Hoàn thành',
     PROCESSING:'Đang xử lý', SHIPPING:'Đang giao', DELIVERED:'Đã giao', CONFIRMED:'Đã xác nhận', RETURNED:'Đã trả',
-    UPCOMING:'Sắp tới', EXPIRED:'Đã kết thúc', CUSTOMER:'Khách hàng', ADMIN:'Quản trị', SELLER:'Người bán'
+    UPCOMING:'Sắp tới', EXPIRED:'Đã kết thúc', CUSTOMER:'Khách hàng', ADMIN:'Quản trị', SELLER:'Người bán', MANAGER:'Quản lý vận hành'
 };
 function pill(key) {
     const tone = ['ACTIVE','VISIBLE','PAID','SUCCESS','COMPLETED','DELIVERED'].includes(key) ? 'ok'
@@ -57,15 +57,6 @@ async function api(path, method = 'GET') {
 }
 const get = (path, query) => api('admin/console/' + path + (query ? '?' + new URLSearchParams(query) : ''));
 
-function drawer(open) {
-    el('sidebar').classList.toggle('open',open);
-    el('shade').hidden = !open;
-    el('menu').setAttribute('aria-expanded', String(open));
-    document.querySelector('header').inert = open;
-    el('content').inert = open;
-    if (open) el('sidebar').querySelector('a').focus();
-    else el('menu').focus();
-}
 function setup() {
     el('alerts').hidden = !me.roles.includes('CUSTOMER');
     el('nav').innerHTML = consoleLinks(me.roles).map(([key,title,url]) => `<a href="${url}" ${key === section && url.startsWith('/admin') ? 'aria-current="page"' : ''}>${icon(key)}${title}</a>`).join('');
@@ -84,16 +75,8 @@ function setup() {
 }
 for (const id of ['store','menu','alerts','logout']) el(id).insertAdjacentHTML('afterbegin',icon(id));
 el('search').querySelector('button').innerHTML = icon('search');
-el('menu').onclick = () => drawer(true);
-el('shade').onclick = () => drawer(false);
-document.addEventListener('keydown', e => { if (e.key === 'Escape' && !el('shade').hidden) drawer(false); });
-matchMedia('(min-width:1024px)').onchange = () => drawer(false);
+mountDrawer();
 
-function table(headers, rows, fallback = 'Chưa có dữ liệu phù hợp.') {
-    if (!rows.length) return empty(fallback);
-    return `<div class="scroller" tabindex="0"><table><thead><tr>${headers.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead>
-        <tbody>${rows.map(row => '<tr>' + row.map((cell,i) => `<td data-label="${headers[i]}"><div>${cell}</div></td>`).join('') + '</tr>').join('')}</tbody></table></div>`;
-}
 function filter(hint, key, keys = []) {
     const select = keys.length ? `<select aria-label="Bộ lọc" name="${key}"><option value="">Tất cả</option>
         ${keys.map(k => `<option value="${k}" ${input.get(key) === String(k) ? 'selected' : ''}>${labels[k] || k + ' sao'}</option>`).join('')}</select>` : '';
@@ -205,7 +188,7 @@ async function users() {
         escapeText(u.email) + (u.verified ? '' : '<small>Chưa xác thực</small>'),
         escapeText(u.phone || '—'), u.roles.map(pill).join(''), date(u.createdAt), pill(u.status)
     ]);
-    return `<section class="panel">${filter('Tên, email hoặc số điện thoại','role',['CUSTOMER','SELLER','ADMIN'])}
+    return `<section class="panel">${filter('Tên, email hoặc số điện thoại','role',['CUSTOMER','SELLER','MANAGER','ADMIN'])}
         ${table(['Người dùng','Email','Điện thoại','Vai trò','Ngày tham gia','Trạng thái'],rows)}${pager(data)}</section>`;
 }
 
@@ -229,6 +212,7 @@ async function promotions() {
 }
 
 async function reviews() {
+    el('actions').innerHTML = '<a href="/manager/reviews" class="btn-link gold">Kiểm duyệt đánh giá</a>';
     const data = await get('reviews',{q:term, rating:input.get('rating') || 0,page});
     const n = data.distribution.reduce((t,r) => t+r.count,0);
     const points = data.distribution.reduce((t,r) => t + r.count*r.rating,0);

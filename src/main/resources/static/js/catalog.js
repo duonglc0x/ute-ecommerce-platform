@@ -1,5 +1,6 @@
 const byId = id => document.getElementById(id);
 const productId = location.pathname.match(/^\/products\/(\d+)\/?$/)?.[1];
+const shopPath = location.pathname.startsWith('/shops/') ? location.pathname : '';
 const params = new URLSearchParams(location.search);
 import {element, getJson, photo, showPrices, showAvailability, productCard, favoriteControl} from './cards.js';
 import {addToCart, beginCheckout} from './basket.js';
@@ -26,7 +27,7 @@ function listUrl(query) {
     for (const key of [...search.keys()]) {
         if (!search.get(key)) search.delete(key);
     }
-    return search.size ? '/products?' + search : '/products';
+    return (shopPath || '/products') + (search.size ? '?' + search : '');
 }
 
 function categoryPath(category, categories) {
@@ -122,10 +123,48 @@ function categoryLinks(query, categories, category) {
     for (const item of shown) add(item.name, item.id);
 }
 
+function renderStorefront(shop) {
+    pageHeading(shop.name);
+    const image = (id, url) => {
+        if (!url?.startsWith('https://')) return;
+        const node = byId(id);
+        const img = node instanceof HTMLImageElement ? node : new Image();
+        img.alt = '';
+        img.referrerPolicy = 'no-referrer';
+        img.onload = () => {
+            if (node === img) node.hidden = false;
+            else node.replaceChildren(img);
+        };
+        img.src = url;
+    };
+    byId('store-logo').textContent = [...shop.name][0]?.toUpperCase();
+    image('store-logo', shop.logoUrl);
+    image('store-banner', shop.bannerUrl);
+    byId('store-name').textContent = shop.name;
+    if (shop.description) {
+        byId('store-description').textContent = shop.description;
+        byId('store-description').hidden = false;
+    }
+    const rating = shop.reviewCount
+        ? shop.averageRating.toLocaleString('vi-VN', {maximumFractionDigits: 1}) + '/5 (' + shop.reviewCount + ' đánh giá)'
+        : 'Chưa có đánh giá';
+    const joined = new Date(shop.createdAt).toLocaleDateString('vi-VN');
+    byId('store-stats').append(element('li', rating), element('li', shop.productCount + ' sản phẩm'),
+        element('li', 'Tham gia ' + joined));
+    chatLink(byId('shop-chat'), {shopId: shop.id});
+    byId('storefront').hidden = false;
+    const keyword = byId('keyword');
+    keyword.form.action = shopPath;
+    keyword.placeholder = 'Tìm trong cửa hàng';
+    keyword.setAttribute('aria-label', keyword.placeholder);
+    byId('empty').querySelector('a').href = shopPath;
+    byId('title').parentElement.hidden = true;
+}
+
 function renderList({ items, totalElements, totalPages }, query, categories, brands) {
     const category = categories.get(Number(query.categoryId));
     const title = category?.name || (query.q ? 'Kết quả tìm kiếm' : 'Tất cả sản phẩm');
-    if (category || query.q) pageHeading(title, categoryPath(category, categories).slice(0, -1));
+    if (!shopPath && (category || query.q)) pageHeading(title, categoryPath(category, categories).slice(0, -1));
     byId('title').textContent = title;
     if (category?.description) {
         byId('intro').textContent = category.description;
@@ -136,18 +175,6 @@ function renderList({ items, totalElements, totalPages }, query, categories, bra
     byId('keyword').value = query.q || '';
     byId('results').textContent = `${totalElements} sản phẩm` + (query.q ? ` cho “${query.q}”` : '');
     byId('products').append(...items.map(productCard));
-    // The existing storefront uses catalog search for its shop link.
-    const fromShop = params.get('shopFrom');
-    if (/^[1-9]\d*$/.test(fromShop)) {
-        getJson('/api/catalog/products/' + fromShop).then(product => {
-            if (product.shopName !== query.q) return;
-            const action = element('a', 'Chat với ' + product.shopName);
-            action.id = 'shop-chat';
-            action.className = 'btn btn-outline-dark rounded-pill text-break';
-            chatLink(action, product);
-            byId('results').after(action);
-        }).catch(() => { /* The source product may have been unpublished. */ });
-    }
     if (!items.length) {
         const empty = byId('empty');
         if (Object.keys(query).some(key => key !== 'sort' && query[key])) {
@@ -191,8 +218,8 @@ function renderDetail(product, categories, brands, attributes) {
         byId('maker').hidden = false;
     }
     byId('name').textContent = product.name;
-    byId('shop').textContent = product.shopName;
-    byId('shop').href = listUrl({q:product.shopName,shopFrom:product.id});
+    byId('shop-name').textContent = product.shopName;
+    byId('shop').href = '/shops/' + encodeURIComponent(product.shopSlug);
     chatLink(byId('chat-now'), product, true);
     if (product.shortDescription) {
         byId('summary').textContent = product.shortDescription;
@@ -285,10 +312,12 @@ async function load() {
         if (value) query[key] = value;
     }
     const path = productId ? '/products/' + productId : listUrl(query);
-    const [options, result] = await Promise.all([
+    const [options, result, shop] = await Promise.all([
         getJson('/api/catalog/options'),
-        getJson('/api/catalog' + path)
+        getJson(shopPath ? '/api' + shopPath + '/products' + path.slice(shopPath.length) : '/api/catalog' + path),
+        shopPath ? getJson('/api' + shopPath) : null
     ]);
+    if (shop) renderStorefront(shop);
     const categories = new Map(options.categories.map(item => [item.id, item]));
     if (productId) renderDetail(result, categories, options.brands, options.attributes);
     else renderList(result, query, categories, options.brands);
@@ -298,7 +327,7 @@ async function load() {
 load().catch(error => {
     const messages = {
         '400': 'Bộ lọc chưa hợp lệ. Hãy chọn lại khoảng giá hoặc danh mục.',
-        '404': 'Sản phẩm này hiện không có trên sàn.'
+        '404': shopPath ? 'Cửa hàng này hiện không hoạt động.' : 'Sản phẩm này hiện không có trên sàn.'
     };
     byId('message').textContent = messages[error.message] || 'Không thể tải sản phẩm. Vui lòng thử lại sau.';
     byId('feedback').querySelector('a').hidden = false;

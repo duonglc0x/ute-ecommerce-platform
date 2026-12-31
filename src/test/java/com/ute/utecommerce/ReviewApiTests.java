@@ -287,7 +287,7 @@ class ReviewApiTests {
                 .andExpect(jsonPath("$.items[0].comment").value("Great"));
         mvc.perform(get(publicPath).param("rating", "2")).andExpect(jsonPath("$.items.length()").value(1));
         mvc.perform(get(publicPath).param("hasComment", "true")).andExpect(jsonPath("$.items.length()").value(1));
-        assertThatThrownBy(() -> service.setVisibility(id, false)).isInstanceOf(ResponseStatusException.class);
+        assertThatThrownBy(() -> service.setVisibility(id, false, "Vi phạm")).isInstanceOf(ResponseStatusException.class);
         moderate(id, false);
         mvc.perform(get(publicPath + "/summary")).andExpect(jsonPath("$.total").value(1))
                 .andExpect(jsonPath("$.average").value(2));
@@ -301,7 +301,7 @@ class ReviewApiTests {
     private void moderate(Long reviewId, boolean visible) {
         try {
             SecurityContextHolder.getContext().setAuthentication(auth(other, "ADMIN"));
-            service.setVisibility(reviewId, visible);
+            service.setVisibility(reviewId, visible, visible ? null : "Vi phạm");
         } finally {
             SecurityContextHolder.clearContext();
         }

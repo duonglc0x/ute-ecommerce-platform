@@ -1,21 +1,62 @@
 .store-hero {
-  background:
-    linear-gradient(
-      90deg,
-      #101d34fa 4%,
-      #101d34db 31%,
-      #101d3475 51%,
-      #101d3400 76%
-    ),
-    #162441 url("/images/stitch-hero.png") 65% 52% / cover no-repeat;
-  display: grid;
+  position: relative;
+  width: min(1320px, 100% - 48px);
+  margin: 18px auto 0;
+  min-height: 468px;
+  padding: clamp(44px, 5vw, 66px) clamp(28px, 4.8vw, 68px);
+  display: flex;
   align-items: center;
-  min-height: 400px;
-  padding: 52px 0;
-  color: white;
+  border-radius: 28px;
+  border: 1px solid rgba(212, 166, 42, 0.36);
+  box-shadow:
+    0 22px 48px rgba(11, 21, 40, 0.18),
+    inset 0 1px 0 rgba(255, 255, 255, 0.14);
+  overflow: hidden;
+  background:
+    radial-gradient(ellipse at 18% 95%, rgba(229, 184, 66, 0.16), transparent 52%),
+    linear-gradient(
+      95deg,
+      rgba(9, 19, 38, 0.92) 0%,
+      rgba(13, 26, 51, 0.8) 34%,
+      rgba(13, 26, 51, 0.24) 56%,
+      rgba(13, 26, 51, 0) 76%
+    ),
+    #0d1a33 url("/images/hero-banner.jpg") 78% 48% / cover no-repeat;
+  color: #fff;
 }
 .store-hero.compact {
-  min-height: 330px;
+  min-height: 310px;
+  padding-block: 42px;
+}
+.store-hero > .ute-width {
+  width: 100%;
+  margin: 0;
+}
+.hero-content {
+  position: relative;
+  z-index: 1;
+  max-width: 630px;
+}
+.hero-kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(229, 184, 66, 0.14);
+  border: 1px solid rgba(229, 184, 66, 0.38);
+  color: #f4d06f;
+  font-size: 12.5px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  backdrop-filter: blur(6px);
+}
+.hero-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: #e5b842;
+  box-shadow: 0 0 8px rgba(229, 184, 66, 0.7);
 }
 main small {
   font-weight: 700;
@@ -24,26 +65,120 @@ main small {
   color: #91670b;
 }
 .store-hero small {
-  color: #edc147;
+  color: #f4d06f;
 }
 .store-hero h1 {
-  font-size: clamp(32px, 3.35vw, 50px);
-  line-height: 1.16;
-  letter-spacing: -0.035em;
-  margin: 12px 0 16px;
+  font-size: clamp(30px, 3.2vw, 48px);
+  font-weight: 700;
+  line-height: 1.14;
+  letter-spacing: -0.03em;
+  margin: 18px 0 16px;
+}
+.store-hero.compact h1 {
+  font-size: clamp(28px, 3vw, 44px);
+  margin-top: 12px;
 }
 .store-hero p {
-  max-width: 590px;
-  color: #e2e8f0;
-  margin-bottom: 28px;
+  max-width: 520px;
+  color: #d8e1f0;
+  font-size: clamp(15px, 1.05vw, 16.5px);
+  line-height: 1.6;
+  margin: 0 0 30px;
+  text-wrap: balance;
 }
-.store-hero a,
+.hero-cta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.hero-btn-primary,
+.hero-btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 12px 24px;
+  border-radius: 999px;
+  font-size: 0.94rem;
+  font-weight: 600;
+  text-decoration: none;
+  transition: transform 0.18s ease, box-shadow 0.18s ease, background-color 0.18s ease, border-color 0.18s ease;
+}
+.hero-btn-primary {
+  background: linear-gradient(135deg, #f5d16b 0%, #d4a62a 100%);
+  color: #0f1a30;
+  box-shadow: 0 8px 22px rgba(212, 166, 42, 0.3);
+}
+.hero-btn-primary:hover {
+  color: #0f1a30;
+  transform: translateY(-2px);
+  box-shadow: 0 12px 28px rgba(212, 166, 42, 0.42);
+}
+.hero-btn-primary svg {
+  width: 18px;
+  height: 18px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform 0.18s ease;
+}
+.hero-btn-primary:hover svg {
+  transform: translateX(3px);
+}
+.hero-btn-ghost {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.3);
+  color: #f8fafc;
+  backdrop-filter: blur(8px);
+}
+.hero-btn-ghost:hover {
+  color: #f6d57a;
+  border-color: rgba(229, 184, 66, 0.65);
+  background: rgba(229, 184, 66, 0.14);
+  transform: translateY(-1px);
+}
+.hero-highlights {
+  list-style: none;
+  margin: 34px 0 0;
+  padding: 20px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 22px;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  color: #dce4f2;
+  font-size: 13px;
+  font-weight: 500;
+}
+.hero-highlights li {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.hero-highlights svg {
+  width: 16px;
+  height: 16px;
+  flex: 0 0 auto;
+  fill: none;
+  stroke: #e8be4a;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.store-hero a:focus-visible {
+  outline: 3px solid #f0c95c;
+  outline-offset: 3px;
+}
+.store-hero.compact a.gold,
 .story a,
 .coupon button,
 #support-form button {
   min-height: 46px;
   padding: 12px 24px;
-  border-radius: 8px;
+  border-radius: 999px;
   font-size: 0.92rem;
 }
 .benefits,
@@ -253,6 +388,24 @@ main small {
   padding-block: 18px;
   font-weight: 600;
 }
+@media (max-width: 1060px) {
+  .store-hero {
+    width: calc(100% - 32px);
+    min-height: 430px;
+    border-radius: 24px;
+    background-position: 74% 50%;
+    background-image:
+      radial-gradient(ellipse at 18% 95%, rgba(229, 184, 66, 0.14), transparent 52%),
+      linear-gradient(
+        95deg,
+        rgba(9, 19, 38, 0.94) 0%,
+        rgba(13, 26, 51, 0.86) 44%,
+        rgba(13, 26, 51, 0.34) 68%,
+        rgba(13, 26, 51, 0.08) 100%
+      ),
+      url("/images/hero-banner.jpg");
+  }
+}
 @media (max-width: 1000px) {
   .benefits {
     grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -261,24 +414,52 @@ main small {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
   .store-hero p {
-    max-width: 53%;
+    max-width: 440px;
   }
 }
 @media (max-width: 760px) {
   .store-hero {
-    background-position: 63% center;
+    width: calc(100% - 24px);
+    margin-top: 12px;
+    min-height: 390px;
+    padding: 32px 20px 26px;
+    border-radius: 20px;
+    background-position: 78% 72%;
     background-image:
-      linear-gradient(95deg, #101d34f5, #101d3494 72%, #101d3420),
-      url("/images/stitch-hero.png");
-    min-height: 342px;
-    padding: 34px 0;
+      linear-gradient(175deg, rgba(9, 19, 38, 0.92) 0%, rgba(13, 26, 51, 0.78) 54%, rgba(13, 26, 51, 0.44) 100%),
+      url("/images/hero-banner.jpg");
+  }
+  .store-hero.compact {
+    min-height: 260px;
+    padding: 28px 22px;
+  }
+  .hero-kicker {
+    font-size: 11.5px;
+    padding: 5px 12px;
   }
   .store-hero h1 {
-    font-size: clamp(26px, 6.8vw, 34px);
+    font-size: clamp(25px, 6.6vw, 34px);
+    margin: 14px 0 12px;
   }
   .store-hero p {
-    max-width: 87%;
+    max-width: 100%;
     font-size: 0.9rem;
+    margin-bottom: 22px;
+  }
+  .hero-cta {
+    gap: 10px;
+  }
+  .hero-btn-primary,
+  .hero-btn-ghost {
+    min-height: 44px;
+    padding: 10px 16px;
+    font-size: 0.86rem;
+  }
+  .hero-highlights {
+    margin-top: 24px;
+    padding-top: 16px;
+    gap: 8px 16px;
+    font-size: 12px;
   }
   .store-grid,
   #category-strip {
@@ -327,5 +508,12 @@ main small {
   .support .panel,
   .story {
     padding: 20px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hero-btn-primary,
+  .hero-btn-ghost,
+  .hero-btn-primary svg {
+    transition: none;
   }
 }

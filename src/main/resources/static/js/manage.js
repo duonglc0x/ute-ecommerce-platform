@@ -1,4 +1,5 @@
 import {icon, consoleLinks} from './portal.js';
+import {showShop} from './shop-form.js';
 import {showSellerReviews} from './reviews.js';
 import {watchChatBadge, mountChat, disconnectChat} from './chat.js';
 import {byId, esc, money, number, image, field, area, choices, select,
@@ -9,6 +10,7 @@ import {voucherActions, voucherCells} from './manage-vouchers.js';
 
 const screens = {
     products: ['Sản phẩm', 'Quản lý sản phẩm và biến thể của cửa hàng.', 'Thêm sản phẩm', 'SELLER'],
+    shopProfile: ['Thông tin cửa hàng', 'Quản lý hồ sơ, hình ảnh và tài khoản ngân hàng của cửa hàng.', null, 'SELLER'],
     shopReviews: ['Đánh giá sản phẩm', 'Xem nhận xét và phản hồi khách đã mua hàng.', null, 'SELLER'],
     messages: ['Tin nhắn khách hàng', 'Trò chuyện trực tiếp với khách hàng của cửa hàng.', null, 'SELLER'],
     inventory: ['Tồn kho', 'Theo dõi số lượng khả dụng và lịch sử nhập xuất theo SKU.', null, 'SELLER'],
@@ -63,7 +65,9 @@ async function api(path, method = 'GET', body) {
     const result = await response.json().catch(() => null);
     if (!response.ok) {
         if (path === '/auth/login') throw new Error('Kiểm tra lại email, mật khẩu và trạng thái tài khoản.');
-        throw new Error(result?.message || 'Không thể thực hiện yêu cầu. Vui lòng thử lại.');
+        const error = new Error(result?.message || 'Không thể thực hiện yêu cầu. Vui lòng thử lại.');
+        error.status = response.status;
+        throw error;
     }
     return result;
 }
@@ -72,7 +76,7 @@ async function enter() {
     const account = await api('/account');
     const sections = Object.keys(screens).filter(key => account.roles.includes(screens[key][3]));
     sessionStorage.setItem('ute-user-id',String(account.id));
-    if (!sections.length) return location.replace('/account');
+    if (!sections.length) return location.replace(account.roles.includes('MANAGER') ? '/manager' : '/account');
     byId('store').innerHTML = icon('store');
     byId('portal').textContent = account.roles.includes('ADMIN') ? 'Admin Portal' : 'Kênh người bán';
     byId('person').textContent = account.fullName;
@@ -153,13 +157,17 @@ function openScreen(key) {
     byId('new-item').hidden = !add;
     byId('new-item').innerHTML = icon('add') + (add || '');
     filters.reset();
-    filters.hidden = key === 'shopReviews' || key === 'messages';
+    filters.hidden = ['shopReviews','messages','shopProfile'].includes(key);
     if (filters.hidden) {
         ++revision;
         byId('metrics').replaceChildren();
         results.removeAttribute('aria-busy');
         notice('');
-        if (key === 'shopReviews') showSellerReviews(results, api, modal, notice);
+        if (key === 'shopProfile') {
+            const panel = document.createElement('div');
+            results.append(panel);
+            showShop(panel, true);
+        } else if (key === 'shopReviews') showSellerReviews(results, api, modal, notice);
         else leaveChat = mountChat(results, 'SELLER', Number(sessionStorage.getItem('ute-user-id')));
         return;
     }
@@ -278,6 +286,9 @@ async function load(message = '') {
     } catch (error) {
         if (request !== revision) return;
         results.replaceChildren();
+        if (error.status === 403 && screens[key][3] === 'SELLER') {
+            results.innerHTML = '<a href="/manage#shopProfile">Kiểm tra trạng thái cửa hàng</a>';
+        }
         notice(error.message,true);
     } finally {
         if (request === revision) results.removeAttribute('aria-busy');
