@@ -9,5 +9,11 @@ public interface ShopBankAccountRepository extends JpaRepository<ShopBankAccount
 
     List<ShopBankAccount> findByShop_IdOrderByIsDefaultDescIdAsc(Long shopId);
 
+    Optional<ShopBankAccount> findFirstByShop_IdOrderByIsDefaultDescIdAsc(Long shopId);
+
+    Optional<ShopBankAccount> findByShop_IdAndBankNameAndAccountNumber(Long shopId, String bankName, String accountNumber);
+
+    List<ShopBankAccount> findByShop_IdAndIsDefaultTrue(Long shopId);
+
     Optional<ShopBankAccount> findByIdAndShop_Id(Long id, Long shopId);
 }

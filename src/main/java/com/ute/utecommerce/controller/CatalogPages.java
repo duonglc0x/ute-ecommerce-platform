@@ -12,7 +12,7 @@ public class CatalogPages {
         return "home";
     }
 
-    @GetMapping({"/products", "/products/{id:[0-9]+}"})
+    @GetMapping({"/products", "/products/{id:[0-9]+}", "/shops/{slug}"})
     String products() {
         return "catalog";
     }
@@ -78,6 +78,17 @@ public class CatalogPages {
     @GetMapping("/promotions")
     String promotions() {
         return "promotions";
+    }
+
+    @GetMapping("/seller/register")
+    String registration() {
+        return "seller-register";
+    }
+
+    @GetMapping({"/manager", "/manager/shops", "/manager/products", "/manager/reviews",
+            "/manager/audit-logs", "/manager/orders"})
+    String manager() {
+        return "admin/manager";
     }
 
     @GetMapping("/manage")

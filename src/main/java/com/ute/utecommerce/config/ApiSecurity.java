@@ -7,6 +7,7 @@ import java.io.IOException;
 import org.springframework.context.annotation.*;
 import org.springframework.http.HttpMethod;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.method.configuration.EnableMethodSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
@@ -15,6 +16,7 @@ import org.springframework.security.web.authentication.UsernamePasswordAuthentic
 import org.springframework.web.filter.OncePerRequestFilter;
 
 @Configuration
+@EnableMethodSecurity
 public class ApiSecurity {
     @Bean
     BCryptPasswordEncoder passwords() {
@@ -31,6 +33,9 @@ public class ApiSecurity {
                         .dispatcherTypeMatchers(DispatcherType.ERROR).permitAll()
                         .requestMatchers("/css/**", "/js/**", "/images/**").permitAll()
                         .requestMatchers(HttpMethod.GET, "/", "/products", "/products/*", "/manage",
+                                "/seller/register", "/shops/*", "/api/shops/*", "/api/shops/*/products",
+                                "/manager", "/manager/shops", "/manager/products", "/manager/reviews",
+                                "/manager/audit-logs", "/manager/orders",
                                 "/login", "/register", "/forgot-password", "/reset-password", "/verify",
                                 "/cart", "/checkout", "/payment", "/order-success", "/about", "/contact", "/promotions",
                                 "/account", "/account/addresses", "/account/orders", "/account/orders/*",
@@ -45,6 +50,7 @@ public class ApiSecurity {
                                 "/api/auth/refresh").permitAll()
                         .requestMatchers(HttpMethod.POST, "/api/payment/casso/webhook").permitAll()
                         .requestMatchers("/api/admin/**").hasRole("ADMIN")
+                        .requestMatchers("/api/manager/**").hasAnyRole("MANAGER", "ADMIN")
                         .requestMatchers("/api/seller/**").hasRole("SELLER")
                         .requestMatchers("/api/customer/**").hasRole("CUSTOMER")
                         .requestMatchers("/api/chat/**").hasAnyRole("CUSTOMER", "SELLER")

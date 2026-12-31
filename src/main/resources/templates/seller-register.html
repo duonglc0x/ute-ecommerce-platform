@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Đăng ký bán hàng | UTECommerce</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/site.css">
+    <link rel="stylesheet" href="/css/account.css">
+    <link rel="stylesheet" href="/css/shop-form.css">
+    <script type="module" src="/js/site.js"></script>
+    <script type="module" src="/js/seller-register.js"></script>
+</head>
+<body class="account-page">
+<header th:replace="~{fragments/header :: header}"></header>
+<main class="ute-width ac sh-registration">
+    <nav class="ac-path" aria-label="Đường dẫn">
+        <a href="/">Trang chủ</a> › <a href="/account">Tài khoản</a> › <strong>Đăng ký bán hàng</strong>
+    </nav>
+    <h1>Đăng ký bán hàng</h1>
+    <noscript>Vui lòng bật JavaScript để gửi hồ sơ.</noscript>
+    <div id="application"></div>
+</main>
+<footer th:replace="~{fragments/footer :: footer}"></footer>
+</body>
+</html>

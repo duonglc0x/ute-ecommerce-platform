@@ -27,6 +27,7 @@ public class ReviewService {
     private final SellerAccess sellers;
     private final CatalogSearchRepository catalog;
     private final TaxonomyService taxonomy;
+    private final AuditLogService audit;
 
     static Eligibility eligibility(ShopOrderStatus status, Long reviewId) {
         return new Eligibility(status == ShopOrderStatus.COMPLETED && reviewId == null, reviewId != null, reviewId);
@@ -115,27 +116,41 @@ public class ReviewService {
         return one(row);
     }
 
-    // Integration point for the administration module. Never bind a review entity to client input.
     @Transactional
-    public void setVisibility(Long reviewId, boolean visible) {
+    public void setVisibility(Long reviewId, boolean visible, String reason) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
-        if (auth == null || !auth.isAuthenticated() || auth.getAuthorities().stream()
-                .noneMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
-            throw new ResponseStatusException(FORBIDDEN, "Chỉ quản trị viên được kiểm duyệt đánh giá.");
+        if (auth == null || !auth.isAuthenticated() || !(auth.getPrincipal() instanceof Long actor) ||
+                auth.getAuthorities().stream().noneMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())
+                        || "ROLE_MANAGER".equals(a.getAuthority()))) {
+            throw new ResponseStatusException(FORBIDDEN, "Bạn không có quyền kiểm duyệt đánh giá.");
         }
         var row = reviews.lockById(reviewId).orElseThrow(ReviewService::missingReview);
+        if (actor.equals(row.getOrderItem().getShopOrder().getShop().getOwner().getId())
+                || actor.equals(row.getUser().getId())) {
+            throw new ResponseStatusException(FORBIDDEN, "Bạn không thể tự kiểm duyệt đánh giá liên quan đến mình.");
+        }
+        String before = row.getStatus();
+        if (!(visible ? "HIDDEN" : "VISIBLE").equals(before)) {
+            throw new ResponseStatusException(CONFLICT, "Trạng thái đánh giá đã thay đổi.");
+        }
+        String explanation = visible ? null : ManagerReason.require(reason);
         row.setStatus(visible ? "VISIBLE" : "HIDDEN");
+        audit.record(actor, visible ? "REVIEW_RESTORED" : "REVIEW_HIDDEN", "REVIEW", reviewId,
+                before, row.getStatus(), explanation);
     }
 
     private static PageRequest newest(int page) {
         return PageRequest.of(page, 10, Sort.by(Sort.Direction.DESC, "createdAt", "id"));
     }
 
-    private Results results(Page<Review> page) {
-        var ids = page.stream().map(Review::getId).toList();
-        Map<Long,List<String>> images = ids.isEmpty() ? Map.of() : photos.images(ids).stream()
+    Map<Long,List<String>> images(List<Long> ids) {
+        return ids.isEmpty() ? Map.of() : photos.images(ids).stream()
                 .collect(Collectors.groupingBy(m -> m.getReview().getId(),
                         Collectors.mapping(ReviewMedia::getMediaUrl, Collectors.toList())));
+    }
+
+    private Results results(Page<Review> page) {
+        var images = images(page.stream().map(Review::getId).toList());
         var views = page.stream().map(r -> view(r, images.getOrDefault(r.getId(), List.of()))).toList();
         return new Results(views, page.getNumber(), page.getTotalPages(), page.getTotalElements());
     }

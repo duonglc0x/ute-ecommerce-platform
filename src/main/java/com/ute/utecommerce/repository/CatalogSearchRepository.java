@@ -17,6 +17,7 @@ public interface CatalogSearchRepository extends Repository<ProductVariant, Long
               and p.category.id in :categoryIds and v.status = 'ACTIVE'
             """;
     String FILTERS = """
+              and (:shopId is null or s.id = :shopId)
               and (:brandId is null or b.id = :brandId)
               and (:minPrice is null or v.price >= :minPrice)
               and (:maxPrice is null or v.price <= :maxPrice)
@@ -33,12 +34,15 @@ public interface CatalogSearchRepository extends Repository<ProductVariant, Long
                      case when :sort = 'priceDesc' then min(v.price) end desc, p.id desc
             """, countQuery = "select count(distinct p.id) " + VISIBLE + FILTERS)
     Page<Long> search(String q, Set<Long> categoryIds, Long brandId, BigDecimal minPrice,
-                      BigDecimal maxPrice, boolean inStock, boolean discounted, String sort, Pageable page);
+                      BigDecimal maxPrice, boolean inStock, boolean discounted, Long shopId, String sort, Pageable page);
 
     @Query("select v " + VISIBLE + FILTERS + " and p.id in :ids order by v.price, v.id")
     List<ProductVariant> matchingVariants(List<Long> ids, String q, Set<Long> categoryIds,
                                           Long brandId, BigDecimal minPrice, BigDecimal maxPrice, boolean inStock,
-                                          boolean discounted);
+                                          boolean discounted, Long shopId);
+
+    @Query("select count(distinct p.id) " + VISIBLE + " and s.id = :shopId")
+    long visibleProducts(Long shopId, Set<Long> categoryIds);
 
     @Query("select count(v) " + VISIBLE + " and p.id = :id")
     long visibleVariantCount(Long id, Set<Long> categoryIds);

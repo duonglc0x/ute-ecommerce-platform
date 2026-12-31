@@ -150,6 +150,18 @@ class CheckoutApiTests {
     }
 
     @Test
+    void suspensionBlocksAQuotedCartAndKeepsTheOrderHistoryAndStockIntact() throws Exception {
+        var ready = confirmed(buyer, first);
+        var shop = red.getProduct().getShop();
+        tx.executeWithoutResult(t -> em.find(Shop.class, shop.getId()).setStatus(ShopStatus.SUSPENDED));
+        preview(buyer, draft(first)).andExpect(status().isConflict());
+        place(key(), mapper.writeValueAsString(ready)).andExpect(status().isConflict());
+        assertThat(variants.findById(red.getId()).orElseThrow().getStockQuantity()).isEqualTo(5);
+        assertThat(accounts.history(buyer,null,"",0).items()).isEmpty();
+        preview(buyer,draft(third)).andExpect(status().isOk());
+    }
+
+    @Test
     void previewComputesOnlySelectedItemsWithoutWrites() throws Exception {
         preview(buyer,draft(first)).andExpect(status().isOk()).andExpect(jsonPath("$.address.id").value(address))
                 .andExpect(jsonPath("$.subtotal").value(200000)).andExpect(jsonPath("$.shippingFee").value(30000));

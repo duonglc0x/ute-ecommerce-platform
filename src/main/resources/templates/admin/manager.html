@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Trung tâm vận hành | UTECommerce</title>
+    <link rel="icon" type="image/png" href="/images/favicon.png">
+    <link rel="stylesheet" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/admin.css">
+    <link rel="stylesheet" href="/css/manager.css">
+    <script type="module" src="/js/manager.js"></script>
+</head>
+<body>
+<a href="#content" class="skip">Đến nội dung chính</a>
+<aside th:replace="~{admin/dashboard :: sidebar(portalHome='/manager',portalTitle='Trung tâm vận hành')}"></aside>
+<div id="shade" hidden></div>
+<header>
+    <button id="menu" type="button" aria-label="Mở menu" aria-expanded="false" aria-controls="sidebar"></button>
+    <nav aria-label="Đường dẫn" class="ops-trail">
+        <a href="/manager">Trung tâm vận hành</a> <span aria-hidden="true">/</span> <b id="trail"></b>
+    </nav>
+    <a id="profile" href="/account" hidden><span id="avatar"></span><span><b id="name"></b><small id="role"></small></span></a>
+</header>
+<main id="content" tabindex="-1">
+    <div id="heading" class="between">
+        <div><h1 id="title">Trung tâm vận hành</h1><p id="intro"></p></div>
+        <div id="actions" class="tools"></div>
+    </div>
+    <noscript>Vui lòng bật JavaScript để sử dụng trung tâm vận hành.</noscript>
+    <p id="notice" role="status">Đang tải…</p>
+    <div id="view"></div>
+</main>
+<dialog th:replace="~{admin/manage :: editor}"></dialog>
+<p id="ops-toast" role="status"></p>
+</body>
+</html>

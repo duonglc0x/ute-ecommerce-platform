@@ -458,7 +458,7 @@ async function notifications() {
         <div class="ac-row"><h2>${escape(n.title)}</h2><span>${date(n.createdAt)}</span></div>
         <p>${escape(n.content)}</p>
         <div class="ac-tools">
-            ${/^\/(?:products(?:\/[0-9]+)?|promotions|account\/orders(?:\/[0-9]+)?)$/.test(n.targetUrl)
+            ${/^\/(?:products(?:\/[0-9]+)?|promotions|account\/orders(?:\/[0-9]+)?|seller\/register|manage#(?:shopProfile|products)|manager\/shops|shops\/[a-z0-9-]+)$/.test(n.targetUrl)
                 ? `<a class="ac-btn" href="${escape(n.targetUrl)}">Xem chi tiết</a>` : ''}
             ${n.isRead ? '' : `<button data-notice="${n.id}">Đánh dấu đã đọc</button>`}
         </div>

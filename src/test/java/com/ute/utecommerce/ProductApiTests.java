@@ -151,6 +151,27 @@ class ProductApiTests {
     }
 
     @Test
+    void storeCatalogIsScopedBySlugAndUsesThePublicVisibilityRules() throws Exception {
+        var product = create();
+        String store = "/api/shops/owner-" + key;
+        mvc.perform(get(store)).andExpect(status().isOk()).andExpect(jsonPath("$.productCount").value(0))
+                .andExpect(jsonPath("$.ownerId").doesNotExist()).andExpect(jsonPath("$.phone").doesNotExist())
+                .andExpect(jsonPath("$.accountNumber").doesNotExist());
+        approve(product.id(), product.updatedAt(), admin).andExpect(status().isOk());
+        mvc.perform(get(store)).andExpect(jsonPath("$.productCount").value(1));
+        mvc.perform(get(store + "/products").param("categoryId", parent.toString())
+                        .param("sort","priceAsc").param("q",key))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(product.id()));
+        mvc.perform(get("/api/shops/other-" + key + "/products")).andExpect(jsonPath("$.totalElements").value(0));
+        mvc.perform(get(CATALOG + "/" + product.id())).andExpect(jsonPath("$.shopSlug").value("owner-" + key));
+        transactions.executeWithoutResult(tx -> em.find(Shop.class, product.shopId()).setStatus(ShopStatus.SUSPENDED));
+        mvc.perform(get(store)).andExpect(status().isNotFound());
+        mvc.perform(get(store + "/products")).andExpect(status().isNotFound());
+        assertHidden(product.id());
+    }
+
+    @Test
     void promotionsReturnOnlyMatchingSkusFromVisibleShops() throws Exception {
         var body = edit(null, sku(null, "BLUE", blue, 200000, 5), sku(null, "BLACK", black, 150000, 7));
         var created = detail(mvc.perform(post(SELLER).with(seller)

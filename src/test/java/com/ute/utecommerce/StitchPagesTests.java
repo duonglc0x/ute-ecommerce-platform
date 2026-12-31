@@ -28,6 +28,9 @@ class StitchPagesTests {
             "/account, account", "/account/addresses, account", "/account/orders, account",
             "/account/messages, messages",
             "/account/orders/1, account", "/account/wishlist, favorites", "/account/notifications, account",
+            "/manager, admin/manager", "/manager/shops, admin/manager", "/manager/products, admin/manager",
+            "/manager/reviews, admin/manager", "/manager/orders, admin/manager", "/manager/audit-logs, admin/manager",
+            "/seller/register, seller-register", "/shops/goc-ban-hoc, catalog",
             "/manage, admin/manage", "/admin, admin/dashboard", "/admin/orders, admin/dashboard",
             "/admin/orders/1, admin/dashboard", "/admin/users, admin/dashboard", "/admin/promotions, admin/dashboard",
             "/admin/reviews, admin/dashboard", "/admin/chat, admin/dashboard", "/admin/reports, admin/dashboard"

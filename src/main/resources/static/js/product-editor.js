@@ -119,12 +119,11 @@ export function editProduct(product, data, save) {
     };
 }
 
-export function reviewProduct(item, data, save) {
+export function productInfo(item, data) {
     const values = new Map(data.attributes.flatMap(a => a.values.map(v => [v.id, a.name + ' · ' + v.value])));
     const category = data.categories.find(c => c.id === item.categoryId);
     const brand = data.brands.find(b => b.id === item.brandId);
-    const pending = item.approvalStatus === 'PENDING';
-    modal('Kiểm duyệt sản phẩm', `<h3>${esc(item.name)}</h3>
+    return `<h3>${esc(item.name)}</h3>
         <p>${esc([item.shopName,category?.name,brand?.name].filter(Boolean).join(' · '))}</p>
         <div class="chips">${item.images.map(i => image(i.imageUrl,'photo')).join('')}</div>
         <p>${esc(item.shortDescription)}</p><p>${esc(item.description)}</p>
@@ -134,8 +133,12 @@ export function reviewProduct(item, data, save) {
             <b>${esc(s.sku)} · ${esc(s.name)}</b> · ${money(s.price)} · ${s.status === 'ACTIVE' ? 'Đang bán' : 'Ngừng bán'}
             <p>${esc(s.attributeValueIds.map(id => values.get(id)).join(' / '))}</p>
             <p>Khả dụng · ${s.availableQuantity} ${s.originalPrice == null ? '' : ' · Giá gốc ' + money(s.originalPrice)}</p>
-        </div>`).join('')}
-        ${pending ? select('approvalStatus','Quyết định',[['','Chọn quyết định'],['APPROVED','Duyệt sản phẩm'],['REJECTED','Từ chối']], '',true)
+        </div>`).join('')}`;
+}
+
+export function reviewProduct(item, data, save) {
+    const pending = item.approvalStatus === 'PENDING';
+    modal('Kiểm duyệt sản phẩm', productInfo(item,data) + `${pending ? select('approvalStatus','Quyết định',[['','Chọn quyết định'],['APPROVED','Duyệt sản phẩm'],['REJECTED','Từ chối']], '',true)
             + area('reason','Lý do nếu từ chối','',2000) : `<p>${esc(item.rejectionReason)}</p>`}`,
         pending ? 'Xác nhận' : null, pending ? fields => save({...fields, updatedAt:item.updatedAt}) : null, true);
 }

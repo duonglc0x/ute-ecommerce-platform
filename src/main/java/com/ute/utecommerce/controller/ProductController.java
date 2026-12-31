@@ -20,8 +20,14 @@ public class ProductController {
     private final ProductService products;
     private final ProductQueryService queries;
 
-    @GetMapping("/catalog/products")
-    Results<Item> catalog(@RequestParam(defaultValue="") @Size(max=255) String q,
+    @GetMapping("/shops/{slug}")
+    Storefront storefront(@PathVariable @Size(max=255) String slug) {
+        return queries.storefront(slug);
+    }
+
+    @GetMapping({"/catalog/products", "/shops/{slug}/products"})
+    Results<Item> catalog(@PathVariable(required=false) @Size(max=255) String slug,
+                          @RequestParam(defaultValue="") @Size(max=255) String q,
                           @RequestParam(required=false) @Positive Long categoryId,
                           @RequestParam(required=false) @Positive Long brandId,
                           @RequestParam(required=false) @PositiveOrZero BigDecimal minPrice,
@@ -30,7 +36,7 @@ public class ProductController {
                           @RequestParam(defaultValue="false") boolean discounted,
                           @RequestParam(defaultValue="newest") @Pattern(regexp="newest|priceAsc|priceDesc") String sort,
                           @RequestParam(defaultValue="0") @Min(0) @Max(1000000) int page) {
-        return queries.catalog(q, categoryId, brandId, minPrice, maxPrice, inStock, discounted, sort, page);
+        return queries.catalog(slug, q, categoryId, brandId, minPrice, maxPrice, inStock, discounted, sort, page);
     }
 
     @GetMapping("/catalog/products/{id}")

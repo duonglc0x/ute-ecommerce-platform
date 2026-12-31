@@ -75,6 +75,20 @@ class AccountApiTests {
     }
 
     @Test
+    void injectedManagerOrAdminGrantsAreIgnoredOnRegistrationAndProfileUpdate() throws Exception {
+        var login = "{\"email\":\"least@example.org\",\"password\":\"welcome-123\"}";
+        var fields = "\"fullName\":\"Khách hàng\",\"roles\":[\"MANAGER\",\"ADMIN\"],\"role\":\"ADMIN\"}";
+        auth("register", login.replace("}", "," + fields)).andExpect(status().isOk());
+        auth("verify","{\"email\":\"least@example.org\",\"otp\":\"" + otp() + "\"}").andExpect(status().isOk());
+        var token = field(auth("login", login), "accessToken");
+        mvc.perform(put("/api/account").header("Authorization", "Bearer " + token)
+                .contentType("application/json").content("{" + fields)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.roles.length()").value(1)).andExpect(jsonPath("$.roles[0]").value("CUSTOMER"));
+        mvc.perform(get("/api/manager/dashboard").header("Authorization", "Bearer " + token))
+                .andExpect(status().isForbidden());
+    }
+
+    @Test
     void anonymousDenied() throws Exception {
         mvc.perform(get("/api/admin/users")).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/account")).andExpect(status().isUnauthorized());

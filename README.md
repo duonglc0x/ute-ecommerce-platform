@@ -1,5 +1,19 @@
 # UTECommerce
 
+## Vận hành sàn và mở cửa hàng
+
+- [Bắt đầu với Manager](docs/manager.md) hướng dẫn chạy SQL, đăng nhập, thử API và duyệt nội dung.
+- [Hồ sơ cửa hàng](docs/shop-management.md) mô tả đăng ký, tài khoản ngân hàng, ảnh, trạng thái và trang công khai.
+- [Phân quyền](docs/authorization.md) giải thích bốn vai trò, JWT và phạm vi truy cập từng API.
+- [Báo cáo 31/12/2026](docs/manager-report.md) tổng hợp kiểm thử, tệp thay đổi và công việc tiếp theo.
+
+| Trang | Vai trò | Cách sử dụng |
+|---|---|---|
+| `/seller/register` | CUSTOMER | Nộp, theo dõi, sửa và gửi lại hồ sơ bị từ chối. |
+| `/manage#shopProfile` | SELLER | Xem tình trạng và chỉnh sửa thông tin cửa hàng của mình. |
+| `/manager` | MANAGER, ADMIN | Theo dõi thống kê, duyệt cửa hàng và sản phẩm, kiểm duyệt đánh giá và xem nhật ký. |
+| `/shops/{slug}` | Mọi người | Xem sản phẩm được phép bán, tìm kiếm, lọc và liên hệ cửa hàng. |
+
 ## Giao diện UTECommerce
 
 Dự án chuyển 33 thiết kế trong [UTECommerce — Web UI/UX Design trên Stitch](https://stitch.withgoogle.com/projects/16128470828203302555) sang Thymeleaf, Bootstrap và JavaScript. Một số màn hình dùng chung mẫu HTML và thay đổi theo đường dẫn, tham số hoặc vai trò. Mở [trang chủ](http://localhost:8081/) sau khi chạy ứng dụng.
@@ -27,9 +41,9 @@ Các trang tải dữ liệu qua `/api/account`, `/api/customer/**`, `/api/admin
 
 - **[Đánh giá sản phẩm](docs/review.md)** từ `/account/orders` hoặc `/account/orders/{id}` khi đơn con của shop đã `COMPLETED`. Xem điểm và nhận xét tại `/products/{id}`. Người bán quản lý phản hồi tại `/manage#shopReviews`.
 - **[Trò chuyện](docs/chat.md)** qua nút **Chat ngay** trên trang sản phẩm, `/account/messages` và `/manage#messages`. Xem [WebSocket, JWT và tích hợp Notification](docs/websocket.md). Mặc định chỉ cho phép cùng origin. `WS_ALLOWED_ORIGINS` là tùy chọn.
-- **[Ảnh Cloudinary](docs/cloudinary.md)** dùng chung cho hai chức năng. Có thể demo văn bản khi chưa cấu hình. Dùng hai hồ sơ trình duyệt độc lập với một CUSTOMER và một chủ shop SELLER.
+- **[Ảnh Cloudinary](docs/cloudinary.md)** dùng chung cho đánh giá, chat và hồ sơ cửa hàng. Có thể demo văn bản khi chưa cấu hình. Dùng hai hồ sơ trình duyệt độc lập với một CUSTOMER và một chủ shop SELLER.
 
-Ngày 4 dùng schema hiện có, không có migration mới. [Dữ liệu mẫu](#du-lieu-mau) có sẵn đơn hoàn thành để đánh giá và hội thoại để thử chat. Dùng Java 21, chạy `mvn clean test` để kiểm thử Java và `node --test src/test/js/*.test.mjs` để kiểm thử JavaScript.
+Đánh giá và chat dùng schema hiện có. Vai trò MANAGER được bổ sung qua migration 003. [Dữ liệu mẫu](#du-lieu-mau) có sẵn đơn hoàn thành để đánh giá và hội thoại để thử chat. Dùng Java 21, chạy `mvn clean test` để kiểm thử Java và `node --test src/test/js/*.test.mjs` để kiểm thử JavaScript.
 
 ### Cấu trúc Thymeleaf
 
@@ -52,7 +66,7 @@ Các trang khách hàng nằm trực tiếp trong [templates](src/main/resources
 ### Chạy cục bộ
 
 1. Dùng Java 21, Maven và cơ sở dữ liệu MySQL dành riêng cho phát triển. Khởi tạo dữ liệu theo [schema](database/utecommerce.sql) trên CSDL trống, sau đó chạy [seed tài khoản](database/seed.sql). Cấu hình các biến trong [.env.example](.env.example) vào tệp `.env` cục bộ. JWT_SECRET cần ít nhất 32 byte UTF-8. Không đưa thông tin xác thực môi trường cá nhân vào Git.
-   - Nếu đang dùng CSDL cũ, bỏ qua bước tạo schema và seed. [Kiểm tra và áp dụng các migration còn thiếu theo thứ tự 001, 002](docs/payment.md) một lần trước khi chạy ứng dụng. Schema mới đã bao gồm cả hai migration. Có thể chạy [seed voucher thử nghiệm](database/seed-payment-voucher.sql) sau khi có sản phẩm được duyệt. Có thể đặt `CHECKOUT_STANDARD_FEE` trong cấu hình môi trường.
+   - Nếu đang dùng CSDL cũ, bỏ qua bước tạo schema và seed. [Kiểm tra và áp dụng các migration còn thiếu theo thứ tự 001, 002, 003](docs/manager.md) trước khi chạy ứng dụng. Schema mới đã có cấu trúc của 001 và 002, còn seed.sql đã có vai trò MANAGER. Có thể chạy [seed voucher thử nghiệm](database/seed-payment-voucher.sql) sau khi có sản phẩm được duyệt. Có thể đặt `CHECKOUT_STANDARD_FEE` trong cấu hình môi trường.
 2. Chạy `mvn spring-boot:run`. Mặc định ứng dụng phục vụ trên cổng 8081. Trang chủ ở `/`, danh sách sản phẩm ở `/products`.
 3. Seed tạo `admin@utecommerce.local`, `seller@utecommerce.local` và `customer@utecommerce.local`, cùng mật khẩu phát triển `Welcome@UTE2026`. Tài khoản bán hàng có sẵn shop ACTIVE. Chỉ dùng các tài khoản này ở môi trường cục bộ; hãy đổi mật khẩu trước khi mở ứng dụng ra ngoài máy phát triển. Quản trị viên có thể cấp quyền qua `PUT /api/admin/users/{id}/roles`. API này thay toàn bộ tập quyền.
 4. Mở `/manage` để đăng nhập. Giao diện sử dụng API tài khoản hiện có và lưu access token trong sessionStorage của tab. Hết phiên cần đăng nhập lại. Đăng xuất sẽ thu hồi các phiên của tài khoản theo API hiện tại.
@@ -62,7 +76,7 @@ Nếu khởi động báo `Could not resolve placeholder 'JWT_SECRET'`, kiểm t
 <a id="du-lieu-mau"></a>
 ### Dữ liệu mẫu cho MySQL cục bộ
 
-Chỉ dùng cho môi trường phát triển. Nếu đã có schema hiện hành và ba tài khoản từ [seed.sql](database/seed.sql), hãy mở một kết nối MySQL mới tại thư mục dự án và chạy lần lượt hai tệp sau. Không chạy lại schema. Có thể mở từng tệp trong MySQL Workbench và chạy toàn bộ nội dung.
+Chỉ dùng cho môi trường phát triển. Nếu đã có schema hiện hành và các tài khoản gốc từ [seed.sql](database/seed.sql), hãy mở một kết nối MySQL mới tại thư mục dự án và chạy lần lượt hai tệp sau. Sau đó có thể nạp thêm [seed Manager](database/seed-manager-shop.sql) để thử các trạng thái cửa hàng. Không chạy lại schema. Có thể mở từng tệp trong MySQL Workbench và chạy toàn bộ nội dung.
 
 ```sql
 USE utecommerce;
@@ -80,6 +94,7 @@ Trên bản cài mới, có 3 shop, 13 danh mục, 24 sản phẩm công khai, 1
 | `seller@utecommerce.local` | Mở [tin nhắn](http://localhost:8081/manage#messages) hoặc [đánh giá](http://localhost:8081/manage#shopReviews) của shop mặc định. |
 | `moc@utecommerce.local`, `may@utecommerce.local` | Kiểm tra quyền riêng của shop Mộc Gia Dụng và Mây Studio. |
 | `linh@utecommerce.local` | Xem lịch sử mua hàng và chat của khách hàng thứ hai. |
+| `manager@utecommerce.local` | Mở [Trung tâm vận hành](http://localhost:8081/manager). |
 | `admin@utecommerce.local` | Mở [duyệt sản phẩm](http://localhost:8081/manage#review) để duyệt ốp lưng MagSafe. |
 
 Tài khoản mẫu mới dùng chung mật khẩu phát triển ban đầu của `seed.sql`. Script giữ nguyên mật khẩu của các tài khoản đã có.
@@ -89,7 +104,7 @@ Tài khoản mẫu mới dùng chung mật khẩu phát triển ban đầu của
 1. Quản trị viên tạo danh mục đang hoạt động. Có thể thêm thương hiệu và các thuộc tính, chẳng hạn “Màu sắc” với hai giá trị “Đen” và “Trắng”.
 2. Người bán chọn **Sản phẩm → Thêm sản phẩm**. Mỗi sản phẩm cần ít nhất một SKU hoạt động. Sản phẩm không có phân loại dùng một SKU không chọn thuộc tính. Mỗi tổ hợp chỉ xuất hiện một lần. Giá bán không âm, giá gốc nếu có phải từ giá bán trở lên.
 3. Ảnh dùng URL HTTPS. Ảnh đầu tiên là ảnh chính, tối đa 12 ảnh. Có thể gắn ảnh riêng từng SKU. Hệ thống lưu liên kết, không tải tệp lên Cloudinary. Ảnh liên kết ngoài chưa có ID Cloudinary được đánh dấu bằng tiền tố `external:` trong `product_images.public_id`.
-4. Chọn **Lưu nháp** hoặc **Gửi duyệt**. Quản trị viên khác chủ shop mở **Duyệt sản phẩm → Chi tiết** để duyệt hoặc ghi lý do từ chối. Người bán xem lý do trong màn sửa, chỉnh nội dung và gửi lại.
+4. Chọn **Lưu nháp** hoặc **Gửi duyệt**. Manager hoặc quản trị viên khác chủ shop mở **Duyệt sản phẩm → Chi tiết** để duyệt hoặc ghi lý do từ chối. Người bán xem lý do trong màn sửa, chỉnh nội dung và gửi lại.
 5. Trang công khai chỉ hiện sản phẩm ACTIVE, APPROVED, chưa xóa, có SKU hoạt động, thuộc shop và cây danh mục đang hoạt động. Nếu có thương hiệu thì thương hiệu cũng phải hoạt động. Sửa nội dung sẽ chuyển sản phẩm về PENDING. Chỉ điều chỉnh kho thì giữ kết quả duyệt.
 
 ### Quy tắc kho
@@ -117,4 +132,4 @@ Các đường dẫn dưới đây có tiền tố `/api`. Phần quản lý yê
 
 Giao diện Thymeleaf dùng CSS Bootstrap có sẵn và [Be Vietnam Pro](src/main/resources/static/css/be-vietnam-pro/LICENSE) từ Fontsource 5.3.1. Ảnh bìa, phông chữ và biểu tượng dùng tài nguyên cục bộ. Ứng dụng không tạo sản phẩm mẫu khi khởi động.
 
-Chạy `mvn clean test` để kiểm tra các API bằng H2 ở chế độ tương thích MySQL. Các lớp ProductApiTests, TaxonomyApiTests và InventoryApiTests kiểm tra quyền, cây danh mục, phê duyệt, tra cứu, chỉnh sửa, tính nguyên tử và cạnh tranh khi cập nhật kho. StitchPagesTests kiểm tra kết xuất các trang. AdminConsoleTests và CustomerAccountTests kiểm tra phân quyền và dữ liệu theo tài khoản. ShoppingApiTests và CartServiceTests kiểm tra giỏ hàng, wishlist, quyền sở hữu, tồn khả dụng và đồng bộ. Chạy `node --test src/test/js/basket.test.mjs` với Node.js 24 để kiểm tra lưu trữ và xử lý lỗi trên trình duyệt bằng các đối tượng thử. CheckoutApiTests và OrderServiceTests kiểm tra báo giá, tạo đơn, gửi lại, cạnh tranh, rollback và hoa hồng. Xem hướng dẫn Postman, trình duyệt và SQL trong [Checkout](docs/checkout.md), [Order](docs/order.md), [Cart](docs/cart.md) và [Wishlist](docs/wishlist.md). Các test Payment và Voucher bao gồm giả lập webhook, tranh lượt cuối, thu COD, hủy và hoàn kho khi hết hạn. Kiểm tra riêng với MySQL và môi trường Casso thử trước khi đưa vào vận hành.
+Chạy `mvn clean test` để kiểm tra các API bằng H2 ở chế độ tương thích MySQL. Các lớp ProductApiTests, TaxonomyApiTests và InventoryApiTests kiểm tra quyền, cây danh mục, phê duyệt, tra cứu, chỉnh sửa, tính nguyên tử và cạnh tranh khi cập nhật kho. StitchPagesTests kiểm tra kết xuất các trang. AdminConsoleTests và CustomerAccountTests kiểm tra phân quyền và dữ liệu theo tài khoản. ShoppingApiTests và CartServiceTests kiểm tra giỏ hàng, wishlist, quyền sở hữu, tồn khả dụng và đồng bộ. Chạy `node --test src/test/js/*.test.mjs` với Node.js 24 để kiểm tra lưu trữ và xử lý lỗi trên trình duyệt bằng các đối tượng thử. CheckoutApiTests và OrderServiceTests kiểm tra báo giá, tạo đơn, gửi lại, cạnh tranh, rollback và hoa hồng. Xem hướng dẫn Postman, trình duyệt và SQL trong [Checkout](docs/checkout.md), [Order](docs/order.md), [Cart](docs/cart.md) và [Wishlist](docs/wishlist.md). Các test Payment và Voucher bao gồm giả lập webhook, tranh lượt cuối, thu COD, hủy và hoàn kho khi hết hạn. Kiểm tra riêng với MySQL và môi trường Casso thử trước khi đưa vào vận hành.

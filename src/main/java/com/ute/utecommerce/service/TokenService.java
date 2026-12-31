@@ -69,10 +69,13 @@ public class TokenService {
         session.setExpiresAt(now().plus(Duration.ofMillis(refreshMs)));
         sessions.save(session);
         Instant issued = Instant.now();
-        String jwt = Jwts.builder().issuer("utecommerce").subject(user.getId().toString())
+        // A snapshot for UI routing. resume() always authorizes against current database grants.
+        var roles = new TreeSet<String>();
+        grants.findByUser_Id(user.getId()).forEach(grant -> roles.add(grant.getRole().getName()));
+        String jwt = Jwts.builder().issuer("utecommerce").subject(user.getId().toString()).claim("roles", roles)
                 .id(session.getId().toString()).issuedAt(Date.from(issued))
                 .expiration(Date.from(issued.plusMillis(accessMs))).signWith(key).compact();
-        return new Tokens(jwt, raw, accessMs / 1000);
+        return new Tokens(jwt, raw, accessMs / 1000, roles);
     }
 
     @Transactional
