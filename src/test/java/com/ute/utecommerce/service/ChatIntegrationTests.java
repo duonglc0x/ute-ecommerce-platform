@@ -37,6 +37,8 @@ class ChatIntegrationTests {
     @LocalServerPort int port;
     @Autowired ChatService chat;
     @Autowired TokenService tokens;
+    @Autowired OperationNotifications notices;
+    @Autowired CustomerAccountService accounts;
     @Autowired RoleRepository roles;
     @Autowired EntityManager em;
     @Autowired TransactionTemplate tx;
@@ -181,6 +183,69 @@ class ChatIntegrationTests {
         assertThatThrownBy(() -> chat.send(seller, new Send(id,"x","TEXT")))
                 .isInstanceOf(ResponseStatusException.class);
         assertThat(chat.inbox(seller, null, null)).isEmpty();
+    }
+
+    @Test
+    void privateNoticesUseCommittedRowsAndShareTheChatSocket() throws Exception {
+        var id = start();
+        var event = new AuditLogService.OperationCommitted(1L, outsider, "SHOP_APPROVED", "SHOP", shop);
+        try (var store = new Client(sellerJwt); var customer = new Client(customerJwt)) {
+            for (var client : new Client[]{store, customer}) {
+                client.expect("CONNECTED");
+                client.subscribe("/user/queue/notifications");
+                client.subscribe("/user/queue/messages");
+                client.subscribe("/user/queue/chat-errors");
+                client.message(id, " ", 0L);
+                client.expect("MESSAGE").contains("chat-errors");
+            }
+            tx.executeWithoutResult(s -> {
+                notices.saveFor(event);
+                s.setRollbackOnly();
+            });
+            assertThat(accounts.unread(seller)).isZero();
+            tx.executeWithoutResult(s -> notices.saveFor(event));
+            var item = accounts.notices(seller, false, "SHOP_APPROVED", 0).items().getFirst();
+            store.expect("MESSAGE").contains("/user/queue/notifications", "\"id\":" + item.id(), "SHOP_APPROVED");
+            customer.message(id, "hello", seller);
+            store.expect("MESSAGE").contains("/user/queue/messages", "hello");
+            customer.expect("MESSAGE").contains("/user/queue/messages", "hello");
+            assertThat(customer.frames.poll(150, TimeUnit.MILLISECONDS)).isNull();
+            assertThat(store.frames.poll(150, TimeUnit.MILLISECONDS)).isNull();
+        }
+        String api = "/api/notifications";
+        mvc.perform(get(api)).andExpect(status().isUnauthorized());
+        mvc.perform(get(api + "/unread-count").header("Authorization","Bearer " + sellerJwt))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.unread").value(1));
+        Long noticeId = accounts.notices(seller, null, null, 0).items().getFirst().id();
+        mvc.perform(put(api + "/" + noticeId + "/read").header("Authorization","Bearer " + outsiderJwt))
+                .andExpect(status().isNotFound());
+        mvc.perform(put(api + "/" + noticeId + "/read").header("Authorization","Bearer " + sellerJwt))
+                .andExpect(status().isNoContent());
+        mvc.perform(get(api + "?read=true&type=SHOP_APPROVED").header("Authorization","Bearer " + sellerJwt))
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].id").value(noticeId))
+                .andExpect(jsonPath("$.unread").value(0));
+    }
+
+    @Test
+    void notificationAccessDoesNotAuthorizeChatOrBrokerWrites() throws Exception {
+        String manager = tx.execute(s -> tokens.issue(user("MANAGER")).accessToken());
+        try (var client = new Client(manager)) {
+            client.expect("CONNECTED");
+            client.subscribe("/user/queue/notifications");
+            assertThat(client.frames.poll(200, TimeUnit.MILLISECONDS)).isNull();
+            client.subscribe("/user/queue/messages");
+            client.expect("CLOSE 1008");
+        }
+        try (var client = new Client(customerJwt)) {
+            client.expect("CONNECTED");
+            client.subscribe("/user/" + seller + "/queue/notifications");
+            client.expect("CLOSE 1008");
+        }
+        try (var client = new Client(customerJwt)) {
+            client.expect("CONNECTED");
+            client.send("SEND\ndestination:/user/queue/notifications\n\nbad");
+            client.expect("CLOSE 1008");
+        }
     }
 
     @Test

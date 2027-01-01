@@ -6,9 +6,13 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
 @Controller
+@lombok.RequiredArgsConstructor
 public class CatalogPages {
+    private final com.ute.utecommerce.service.BannerService banners;
+
     @GetMapping("/")
-    String home() {
+    String home(Model model) {
+        model.addAttribute("banners", banners.visible());
         return "home";
     }
 
@@ -39,7 +43,7 @@ public class CatalogPages {
     }
 
     @GetMapping({"/admin", "/admin/orders", "/admin/orders/{id:[0-9]+}", "/admin/users",
-            "/admin/promotions", "/admin/chat", "/admin/reviews", "/admin/reports"})
+            "/admin/promotions", "/admin/chat", "/admin/reviews", "/admin/reports", "/admin/banners", "/admin/commissions", "/admin/audit-logs"})
     String admin() {
         return "admin/dashboard";
     }

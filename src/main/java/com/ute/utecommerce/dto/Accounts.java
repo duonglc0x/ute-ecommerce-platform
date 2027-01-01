@@ -24,8 +24,6 @@ public final class Accounts {
                          @NotBlank @Size(min=10,max=72) String newPassword) {}
     public record Profile(@NotBlank @Size(max=255) String fullName,
                           @Pattern(regexp="[+]?[0-9]{8,19}") String phone) {}
-    public record Permissions(@NotEmpty Set<@NotNull Authority> roles) {}
-    public record Status(@NotNull UserStatus status) {}
     public record Refresh(@NotBlank @Size(max=80) String refreshToken) {}
     public record Tokens(String accessToken, String refreshToken, long expiresIn, Set<String> roles) {}
     public record Account(Long id, String email, String fullName, String phone,

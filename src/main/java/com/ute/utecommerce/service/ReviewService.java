@@ -20,6 +20,7 @@ import static org.springframework.http.HttpStatus.*;
 @RequiredArgsConstructor
 @Transactional(readOnly = true)
 public class ReviewService {
+    private final OperationNotifications notifications;
     private final ReviewRepository reviews;
     private final ReviewMediaRepository photos;
     private final OrderItemRepository items;
@@ -70,6 +71,7 @@ public class ReviewService {
                 images.add(asset.url());
             }
         }
+        notifications.review(row, false);
         return view(row, images);
     }
 
@@ -111,8 +113,11 @@ public class ReviewService {
     public View reply(Long actor, Long id, Reply input) {
         Long shopId = sellers.requireShop(actor).getId();
         var row = reviews.lockForReply(id, shopId).orElseThrow(ReviewService::missingReview);
-        row.setSellerReply(input.reply().strip());
+        String text = input.reply().strip();
+        if (text.equals(row.getSellerReply())) return one(row);
+        row.setSellerReply(text);
         row.setRepliedAt(LocalDateTime.now());
+        notifications.review(row, true);
         return one(row);
     }
 

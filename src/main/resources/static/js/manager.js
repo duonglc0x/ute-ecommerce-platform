@@ -1,7 +1,10 @@
+import {dashboard} from './dashboard.js';
+import {mountNotices} from './notifications.js';
+import {disconnectChat} from './chat-socket.js';
 import {icon, mountDrawer, portalRequest, table} from './portal.js';
 import {showOrders} from './manage-orders.js';
 import {byId, esc, choices} from './manage-ui.js';
-import {labels, label, pill, auditState, time, productState, detailButton, logo, timeline, showDetail} from './manager-details.js';
+import {labels, label, pill, auditState, time, productState, detailButton, logo, showDetail} from './manager-details.js';
 
 const section = location.pathname.split('/')[2] || 'dashboard';
 const input = new URLSearchParams(location.search);
@@ -23,6 +26,7 @@ let admin = false;
 let toastTimer;
 
 function setup(user) {
+    mountNotices();
     admin = user.roles.includes('ADMIN');
     if (!admin && !user.roles.includes('MANAGER')) throw new Error('Tài khoản chưa có quyền vận hành sàn.');
     const [title,,intro] = screens[section];
@@ -40,6 +44,7 @@ function setup(user) {
     byId('logout').hidden = false;
     byId('logout').onclick = async () => {
         byId('logout').disabled = true;
+        disconnectChat();
         try { await portalRequest('auth/logout','POST'); }
         catch { sessionStorage.setItem('ute-auth-notice','Đã thoát tại đây. Chưa xác nhận được việc thu hồi phiên trên máy chủ.'); }
         sessionStorage.removeItem('ute-access');
@@ -58,38 +63,14 @@ function metrics(data) {
         products:[['Tất cả sản phẩm',data.totalProducts],['Chờ duyệt',data.pendingProducts,'PENDING']],
         reviews:[['Đang hiển thị',data.visibleReviews,'VISIBLE'],['Đã ẩn',data.hiddenReviews,'HIDDEN']],
     };
-    const link = (key,[text,count,status],main = false) => {
+    const link = (key,[text,count,status]) => {
         const href = url(key) + (status ? '?status=' + status : '');
         const selected = section === key && (input.get('status') || '') === (status || '');
         return `<a href="${href}" data-status="${status || ''}" ${selected ? 'aria-current="true"' : ''}>
-            <span>${main ? icon(screens[key][1]) : ''}${text}</span><b>${count.toLocaleString('vi-VN')}</b></a>`;
+            <span>${text}</span><b>${count.toLocaleString('vi-VN')}</b></a>`;
     };
-    const stats = section === 'dashboard' ? [
-        ...groups.shops.map(stat => link('shops',stat,true)),
-        link('products',groups.products[0],true),
-        link('products',['Sản phẩm chờ duyệt',data.pendingProducts,'PENDING'],true),
-        link('reviews',['Đánh giá hiển thị',data.visibleReviews,'VISIBLE'],true),
-        link('reviews',['Đánh giá đã ẩn',data.hiddenReviews,'HIDDEN'],true),
-        link('orders',['Đơn đang xử lý',data.processingOrders,'PROCESSING'],true)
-    ] : groups[section].map(stat => link(section,stat));
+    const stats = groups[section].map(stat => link(section,stat));
     return `<nav class="ops-stats" aria-label="Thống kê vận hành">${stats.join('')}</nav>`;
-}
-
-function dashboard(data) {
-    function queue(type, heading, items, filter) {
-        return `<article class="panel"><div class="between"><h2>${heading}</h2>
-            <a class="link" href="${url(type)}${filter}">Xem tất cả</a></div>
-            ${items.map(row => `<div class="rowline">
-                ${type === 'shops' ? logo(row.logoUrl) : ''}
-                <div><b>${esc(row.name)}</b><small>${esc(row.ownerName || row.shopName)} · #${row.id}</small></div>
-                ${type === 'shops' ? pill(row.status) : ''}
-                ${detailButton(type,row.id)}</div>`).join('') || '<p class="empty">Chưa có hồ sơ phù hợp.</p>'}</article>`;
-    }
-    return `${metrics(data)}<div class="ops-queues">
-        ${queue('shops','Cửa hàng mới đăng ký',data.recentShops,'')}
-        ${queue('products','Sản phẩm chờ duyệt',data.pendingItems,'?status=PENDING')}
-        </div><article class="panel"><div class="between"><h2>Hoạt động gần nhất</h2>
-        <a class="link" href="/manager/audit-logs">Xem nhật ký</a></div>${timeline(data.recentActivity)}</article>`;
 }
 
 const statusOptions = {
@@ -196,7 +177,7 @@ async function load() {
     notice.textContent = 'Đang tải…';
     try {
         if (section === 'dashboard') {
-            view.innerHTML = dashboard(await portalRequest('manager/dashboard'));
+            dashboard(view, 'manager');
         } else if (['orders','shipments','cancellations'].includes(section)) {
             showOrders(view,'manager',section,wireShopFilter);
         } else {

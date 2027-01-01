@@ -49,6 +49,13 @@ Trên bản cài mới, có 3 shop, 13 danh mục, 24 sản phẩm công khai, 1
 
 Tài khoản mẫu mới dùng chung mật khẩu phát triển ban đầu của `seed.sql`. Script giữ nguyên mật khẩu của các tài khoản đã có.
 
+## Quản trị, thống kê và thông báo
+
+- [Quản lý tài khoản](docs/admin-management.md), [phân quyền](docs/authorization.md) và [nhật ký, hoa hồng](docs/commission.md) dành cho Admin.
+- [Dashboard theo vai trò](docs/dashboard.md) tại `/admin`, `/manage#dashboard` và `/manager`. [Quy tắc ghi nhận doanh thu](docs/revenue-statistics.md) tách ngày đặt, hoàn thành, thu tiền và hoàn tiền.
+- [Thông báo](docs/notifications.md) dùng chung [WebSocket STOMP](docs/websocket.md) với chat. Có thể xem lại tại `/account/notifications`.
+- [Kịch bản demo và kiểm thử](docs/day-3.md) và [Postman](docs/payment/UTECommerce.postman_collection.json). Bản ngày 3 dùng schema hiện hành, không cần migration hay biến môi trường mới.
+
 ## Đơn hàng và vận chuyển
 
 | Vai trò | Đường dẫn | Thao tác |
@@ -78,10 +85,10 @@ Một số màn hình dùng chung mẫu HTML và thay đổi theo đường dẫ
 | Thông tin | `/about`, `/contact` | Có thể đặt `SUPPORT_EMAIL` trong `.env` để mở thư soạn sẵn trong ứng dụng email. Nếu chưa đặt, người dùng có thể sao chép nội dung. |
 | Xác thực | `/login`, `/register`, `/verify`, `/forgot-password`, `/reset-password` | Dùng API xác thực hiện có. Đăng ký và khôi phục mật khẩu cần cấu hình SMTP để nhận OTP. |
 | Mua sắm | `/account/wishlist`, `/cart`, `/checkout`, `/order-success` | Khách lưu trên trình duyệt. CUSTOMER lưu giỏ hàng theo SKU và yêu thích theo sản phẩm trong MySQL. Các dòng hợp lệ được đồng bộ khi đăng nhập. |
-| Tài khoản | `/account`, `/account/addresses`, `/account/orders`, `/account/orders/{id}`, `/account/notifications` | Chỉnh hồ sơ, đổi mật khẩu. CUSTOMER có thể quản lý địa chỉ, tra cứu đơn và đánh dấu thông báo đã đọc. |
+| Tài khoản | `/account`, `/account/addresses`, `/account/orders`, `/account/orders/{id}`, `/account/notifications` | Chỉnh hồ sơ, đổi mật khẩu. CUSTOMER có thể quản lý địa chỉ và tra cứu đơn. Cả bốn vai trò xem và đánh dấu thông báo đã đọc. |
 | Người bán | `/manage#products`, `/manage#inventory` | Thêm và sửa sản phẩm trong hộp thoại, quản lý SKU và kho của shop. Thống kê kho tính trên trang kết quả hiện tại. |
 | Quản lý danh mục | `/manage#categories`, `/manage#brands`, `/manage#attributes`, `/manage#review` | ADMIN quản lý danh mục, thương hiệu, thuộc tính và xét duyệt sản phẩm. |
-| Quản trị sàn | `/admin`, `/admin/orders`, `/admin/orders/{id}`, `/admin/users`, `/admin/promotions`, `/admin/reviews`, `/admin/chat`, `/admin/reports` | Các trang này phục vụ tra cứu và báo cáo. Chat chỉ hiển thị các cuộc hội thoại mà quản trị viên là thành viên. |
+| Quản trị sàn | `/admin`, `/admin/orders`, `/admin/orders/{id}`, `/admin/users`, `/admin/promotions`, `/admin/reviews`, `/admin/chat`, `/admin/reports`, `/admin/commissions`, `/admin/audit-logs`, `/admin/banners` | Quản lý người dùng, nội dung, hoa hồng và báo cáo. Chat chỉ hiển thị các cuộc hội thoại mà quản trị viên là thành viên. |
 
 **Giỏ hàng và yêu thích** dùng JWT hiện có với `/api/customer/cart` và `/api/customer/wishlist`. Thêm cùng SKU sẽ cộng số lượng. Khi đồng bộ, hệ thống lấy số lớn hơn giữa giỏ khách và giỏ tài khoản để có thể gửi lại an toàn. Dòng không đủ hàng vẫn hiển thị và có thể xóa. Trước khi vào checkout, khách cần đăng nhập và chọn dòng hợp lệ. Phiên theo tài khoản lưu các `cartItemId` đã chọn và tạm giữ yêu cầu đặt hàng cho đến khi biết kết quả.
 
@@ -95,7 +102,7 @@ Các trang tải dữ liệu qua `/api/account`, `/api/customer/**`, `/api/admin
 
 - **Đánh giá sản phẩm** từ `/account/orders` hoặc `/account/orders/{id}` khi đơn con của shop đã `COMPLETED`. Xem điểm và nhận xét tại `/products/{id}`. Người bán quản lý phản hồi tại `/manage#shopReviews`.
 - **Trò chuyện** qua nút **Chat ngay** trên trang sản phẩm, `/account/messages` và `/manage#messages`. Mặc định chỉ cho phép cùng origin. `WS_ALLOWED_ORIGINS` là tùy chọn.
-- **Ảnh Cloudinary** dùng chung cho đánh giá, chat và hồ sơ cửa hàng. Có thể demo văn bản khi chưa cấu hình. Dùng hai hồ sơ trình duyệt độc lập với một CUSTOMER và một chủ shop SELLER.
+- **Ảnh Cloudinary** dùng chung cho đánh giá, chat, banner trang chủ và hồ sơ cửa hàng. Có thể demo văn bản khi chưa cấu hình. Dùng hai hồ sơ trình duyệt độc lập với một CUSTOMER và một chủ shop SELLER.
 
 Đánh giá và chat dùng schema hiện có. Vai trò MANAGER được bổ sung qua migration 003. [Dữ liệu mẫu](#du-lieu-mau) có sẵn đơn hoàn thành để đánh giá và hội thoại để thử chat.
 

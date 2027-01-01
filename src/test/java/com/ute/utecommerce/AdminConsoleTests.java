@@ -83,6 +83,12 @@ class AdminConsoleTests {
                 .andExpect(jsonPath("$.items[0].code").value("SALE"));
         mvc.perform(get(API + "users?q=an").with(user)).andExpect(status().isOk())
                 .andExpect(jsonPath("$.items[0].name").value("An")).andExpect(jsonPath("$.items[0].passwordHash").doesNotExist());
+        mvc.perform(get(API + "users/" + u.getId()).with(user)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.orders").value(1)).andExpect(jsonPath("$.parcels.completed").value(1))
+                .andExpect(jsonPath("$.parcels.completedAmount").value(10))
+                .andExpect(jsonPath("$.recent[0].parcel").value("A22-B"))
+                .andExpect(jsonPath("$.shop.products").value(1)).andExpect(jsonPath("$.shop.orders").value(1))
+                .andExpect(jsonPath("$.person.passwordHash").doesNotExist());
         mvc.perform(get(API + "chat").with(user)).andExpect(jsonPath("$.items[0].id").value(chat.getId()));
         mvc.perform(get(API + "chat/" + chat.getId()).with(user)).andExpect(jsonPath("$.items[0].mine").value(true));
         mvc.perform(get(API + "chat/" + chat.getId()).with(role(u.getId() + 1, "ADMIN"))).andExpect(status().isNotFound());

@@ -1,4 +1,5 @@
 import {favorites, toggleFavorite, addToCart, profile as accountReady, wishlistReady, clearSession} from './basket.js';
+import {validNoticeTarget, noticeTime, noticeTypes, signalChange} from './notifications.js';
 import {announce} from './site.js';
 import {showReview} from './reviews.js';
 import {statusNames, paymentNames, paymentLabel, badge, shipmentNames, refund, historyTimeline, tracking, requestSummary} from './order-display.js';
@@ -477,30 +478,45 @@ async function detail() {
     bindBuyerActions(content,[order],api,handle,orderUpdated);
 }
 
+let noticeVersion = 0;
 async function notifications() {
-    const endpoint = customer + '/notifications';
-    const unread = params.get('unread') === 'true';
-    const rows = await api(endpoint + '?' + new URLSearchParams({page,unread}));
+    const version = ++noticeVersion;
+    const endpoint = '/notifications';
+    const read = params.get('unread') === 'true' ? 'false' : params.get('read') || '';
+    const type = params.get('type') || '';
+    const query = new URLSearchParams({page});
+    if (read) query.set('read', read);
+    if (type) query.set('type', type);
+    const rows = await api(endpoint + '?' + query);
+    if (version !== noticeVersion || token !== sessionStorage.getItem('ute-access')) return;
     count('unread',rows.unread);
-    heading('Thông báo của tôi','Cập nhật đơn hàng, khuyến mãi và tin tức hệ thống.',
+    heading('Thông báo của tôi','Cập nhật đơn hàng, cửa hàng và tin tức hệ thống.',
         rows.unread ? 'Đánh dấu tất cả đã đọc' : '', async () => {
             await api(endpoint + '/read-all','PUT');
-            await notifications();
+            signalChange();
         });
     const cards = rows.items.map(n => `<article class="ac-pad ac-card ac-stack ${n.isRead ? '' : 'ac-unread'}">
-        <div class="ac-row"><h2>${escape(n.title)}</h2><span>${date(n.createdAt)}</span></div>
+        <div class="ac-row"><h2>${escape(n.title)}</h2><span>${escape(noticeTime(n.createdAt))}</span></div>
         <p>${escape(n.content)}</p>
         <div class="ac-tools">
-            ${/^\/(?:products(?:\/[0-9]+)?|promotions|account\/orders(?:\/[0-9]+)?|seller\/register|manage#(?:shopProfile|products|orders|cancellations)|manager\/shops|shops\/[a-z0-9-]+)$/.test(n.targetUrl)
-                ? `<a class="ac-btn" href="${escape(n.targetUrl)}">Xem chi tiết</a>` : ''}
-            ${n.isRead ? '' : `<button data-notice="${n.id}">Đánh dấu đã đọc</button>`}
+            ${validNoticeTarget(n.targetUrl) ? `<button class="ac-btn" data-detail="${n.id}">Xem chi tiết</button>` : ''}
+            ${n.isRead ? '<span>Đã đọc</span>' : `<button data-notice="${n.id}">Đánh dấu đã đọc</button>`}
         </div>
     </article>`).join('');
-    content.innerHTML = `<div class="ac-card ac-pad">${tabs({'':'Tất cả','true':'Chưa đọc'},'unread',unread ? 'true' : '')}</div>
-        ${cards || empty('Không có thông báo' + (unread ? ' chưa đọc' : ''))}${pager(rows.totalPages)}`;
-    content.querySelectorAll('[data-notice]').forEach(btn => handle(btn,async () => {
-        await api(endpoint + '/' + btn.dataset.notice + '/read','PUT');
-        await notifications();
+    const filters = {'':'Tất cả',false:'Chưa đọc',true:'Đã đọc'};
+    const statuses = Object.entries(filters).map(([key,name]) =>
+        `<a href="${escape(url({read:key,unread:null,page:0}))}" ${key === read ? 'aria-current="page"' : ''}>${name}</a>`).join('');
+    const options = Object.entries(noticeTypes).map(([key,name]) =>
+        `<option value="${key}" ${key === type ? 'selected' : ''}>${name}</option>`).join('');
+    content.innerHTML = `<div class="ac-card ac-pad ac-stack"><nav class="ac-tabs" aria-label="Trạng thái đọc">${statuses}</nav>
+        <label>Loại thông báo <select id="notice-type"><option value="">Tất cả</option>${options}</select></label></div>
+        ${cards || empty('Không có thông báo phù hợp') }${pager(rows.totalPages)}`;
+    byId('notice-type').onchange = e => location.assign(url({type:e.target.value,page:0}));
+    content.querySelectorAll('[data-notice],[data-detail]').forEach(btn => handle(btn,async () => {
+        const row = rows.items.find(n => String(n.id) === (btn.dataset.notice || btn.dataset.detail));
+        if (!row.isRead) await api(endpoint + '/' + row.id + '/read','PUT');
+        signalChange();
+        if (btn.dataset.detail && validNoticeTarget(row.targetUrl)) location.assign(row.targetUrl);
     }));
 }
 
@@ -562,12 +578,9 @@ async function start() {
     if (token) {
         user = await accountReady;
         identity(user);
-        if (!user.roles.includes('CUSTOMER') && path !== '/account') {
+        if (!user.roles.includes('CUSTOMER') && path !== '/account' && path !== '/account/notifications') {
             return heading('Chức năng dành cho khách hàng', 'Tài khoản hiện tại chưa có quyền khách hàng.',
                 'Về hồ sơ', () => location.assign('/account'));
-        }
-        if (user.roles.includes('CUSTOMER') && path !== '/account/notifications') {
-            api('/customer/notifications?unread=true').then(data => count('unread',data.unread)).catch(() => {});
         }
     }
     if (path === '/account/wishlist') await wishlistReady;
@@ -578,7 +591,9 @@ async function start() {
         case '/account': return profile(user);
         case '/account/addresses': return addresses();
         case '/account/orders': return orders();
-        case '/account/notifications': return notifications();
+        case '/account/notifications':
+            window.addEventListener('notices:change', () => notifications().catch(fail));
+            return notifications();
         case '/account/wishlist':
             if (!token) window.addEventListener('storage', wishlist);
             return wishlist();

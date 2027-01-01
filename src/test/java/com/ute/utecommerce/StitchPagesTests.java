@@ -34,7 +34,8 @@ class StitchPagesTests {
             "/seller/register, seller-register", "/shops/goc-ban-hoc, catalog",
             "/manage, admin/manage", "/admin, admin/dashboard", "/admin/orders, admin/dashboard",
             "/admin/orders/1, admin/dashboard", "/admin/users, admin/dashboard", "/admin/promotions, admin/dashboard",
-            "/admin/reviews, admin/dashboard", "/admin/chat, admin/dashboard", "/admin/reports, admin/dashboard"
+            "/admin/reviews, admin/dashboard", "/admin/chat, admin/dashboard", "/admin/reports, admin/dashboard",
+            "/admin/banners, admin/dashboard", "/admin/commissions, admin/dashboard", "/admin/audit-logs, admin/dashboard"
     })
     void rendersPage(String route, String template) throws Exception {
         mvc.perform(get(route))

@@ -14,8 +14,10 @@ import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.mail.SimpleMailMessage;
 import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import static com.ute.utecommerce.service.TokenService.*;
@@ -34,6 +36,8 @@ public class AccountService {
     private final UserRoleRepository grants;
     private final VerificationTokenRepository codes;
     private final AuditLogRepository logs;
+    private final AuditLogService audit;
+    private final ShopRepository shops;
     private final PasswordEncoder passwords;
     private final TokenService tokens;
     private final JavaMailSender mail;
@@ -162,6 +166,10 @@ public class AccountService {
 
     private Account view(User user) {
         var names = grants.findByUser_Id(user.getId()).stream().map(g -> g.getRole().getName()).collect(Collectors.toSet());
+        return view(user, names);
+    }
+
+    private Account view(User user, Set<String> names) {
         return new Account(user.getId(), user.getEmail(), user.getFullName(), user.getPhone(),
                 user.getStatus(), user.getEmailVerified(), names);
     }
@@ -180,38 +188,84 @@ public class AccountService {
     public List<Account> list(int page, String email) {
         if (page < 0) throw new ResponseStatusException(BAD_REQUEST);
         if (email != null) return users.findByEmail(normalize(email)).stream().map(this::view).toList();
-        return users.findAll(PageRequest.of(page, 20, Sort.by("id"))).stream().map(this::view).toList();
+        var result = users.findAll(PageRequest.of(page, 20, Sort.by("id"))).getContent();
+        var names = grants.findByUser_IdIn(result.stream().map(User::getId).toList()).stream()
+                .collect(Collectors.groupingBy(g -> g.getUser().getId(),
+                        Collectors.mapping(g -> g.getRole().getName(), Collectors.toSet())));
+        return result.stream().map(u -> view(u, names.getOrDefault(u.getId(), Set.of()))).toList();
     }
 
-    public Account administer(Long actor, Long id, Set<Authority> requested, UserStatus status) {
-        if (actor.equals(id)) throw new ResponseStatusException(FORBIDDEN);
-        User user = lock(id);
-        if (!user.getEmailVerified() || status == UserStatus.PENDING) throw new ResponseStatusException(CONFLICT);
-        AuditLog log = new AuditLog();
-        log.setUser(users.getReferenceById(actor));
-        log.setEntityType("USER");
-        log.setEntityId(id);
-        log.setOldData(snapshot(user));
-        if (requested != null) {
-            log.setAction("CHANGE_ROLES");
-            var current = grants.findByUser_Id(id);
-            for (var link : current) {
-                if (requested.stream().noneMatch(r -> r.name().equals(link.getRole().getName()))) grants.delete(link);
-            }
-            for (var role : requested) {
-                if (current.stream().noneMatch(g -> g.getRole().getName().equals(role.name()))) grant(user, role);
-            }
+    private User adminTarget(Long actor, Long id) {
+        if (actor.equals(id)) throw new ResponseStatusException(FORBIDDEN, "Không thể thay đổi tài khoản của chính bạn.");
+        // Serialize decisions, then re-check the actor. READ_COMMITTED lets invalidate() see
+        // sessions issued by a login that held the target lock while this transaction waited.
+        roles.findLockedByName("ADMIN").orElseThrow(() -> new ResponseStatusException(FORBIDDEN));
+        if (!active(lock(actor)) || !grants.existsByUser_IdAndRole_Name(actor, "ADMIN"))
+            throw new ResponseStatusException(FORBIDDEN);
+        return lock(id);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void ban(Long actor, Long id, String reason) {
+        String checked = ManagerReason.require(reason);
+        var user = adminTarget(actor, id);
+        if (user.getStatus() == UserStatus.BANNED)
+            throw new ResponseStatusException(CONFLICT, "Tài khoản đã bị khóa.");
+        if (active(user) && grants.existsByUser_IdAndRole_Name(id, "ADMIN") && grants.countActiveAdmins() <= 1)
+            throw new ResponseStatusException(CONFLICT, "Không thể khóa quản trị viên cuối cùng.");
+        shops.lockByOwnerId(id); // Synchronize with checkout without suspending or reactivating the shop.
+        String before = user.getStatus().name();
+        user.setStatus(UserStatus.BANNED);
+        invalidate(user);
+        latest(user, "VERIFY_EMAIL").ifPresent(c -> c.setUsedAt(now()));
+        audit.record(actor, "USER_BANNED", "USER", id, before, "BANNED", checked);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void unban(Long actor, Long id) {
+        var user = adminTarget(actor, id);
+        if (user.getStatus() != UserStatus.BANNED)
+            throw new ResponseStatusException(CONFLICT, "Tài khoản chưa bị khóa.");
+        // Legacy bans used CHANGE_STATUS. Never infer ACTIVE from an absent audit record.
+        var change = logs.findFirstByEntityTypeAndEntityIdAndActionInOrderByIdDesc("USER", id,
+                Set.of("CHANGE_STATUS", "USER_BANNED", "USER_UNBANNED"))
+                .filter(a -> a.getNewData() != null && "BANNED".equals(a.getNewData().get("status")))
+                .map(AuditLog::getOldData).map(data -> data.get("status")).orElse("");
+        var restore = switch (change.toString()) {
+            case "INACTIVE" -> UserStatus.INACTIVE;
+            case "PENDING" -> UserStatus.PENDING;
+            case "ACTIVE" -> user.getEmailVerified() ? UserStatus.ACTIVE : UserStatus.PENDING;
+            default -> throw new ResponseStatusException(CONFLICT, "Thiếu lịch sử trạng thái trước khi khóa.");
+        };
+        shops.lockByOwnerId(id);
+        user.setStatus(restore);
+        invalidate(user);
+        audit.record(actor, "USER_UNBANNED", "USER", id, "BANNED", restore.name(), null);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    @Transactional(isolation = Isolation.READ_COMMITTED)
+    public void manager(Long actor, Long id, boolean add) {
+        var user = adminTarget(actor, id);
+        var current = grants.findByUser_Id(id);
+        var manager = current.stream().filter(g -> "MANAGER".equals(g.getRole().getName())).findFirst();
+        if (manager.isPresent() == add)
+            throw new ResponseStatusException(CONFLICT, "Quyền quản lý đã thay đổi. Vui lòng tải lại.");
+        var names = new TreeSet<String>();
+        current.forEach(g -> names.add(g.getRole().getName()));
+        String before = String.join(", ", names);
+        if (add) {
+            if (!active(user)) throw new ResponseStatusException(CONFLICT, "Chỉ cấp quyền cho tài khoản đang hoạt động đã xác thực.");
+            grant(user, Authority.MANAGER);
+            names.add("MANAGER");
         } else {
-            log.setAction("CHANGE_STATUS");
-            user.setStatus(status);
+            grants.delete(manager.orElseThrow());
+            names.remove("MANAGER");
         }
         invalidate(user);
-        log.setNewData(snapshot(user));
-        logs.save(log);
-        return view(user);
-    }
-
-    private Map<String,Object> snapshot(User user) {
-        return Map.of("status", user.getStatus().name(), "roles", view(user).roles());
+        audit.record(actor, add ? "MANAGER_GRANTED" : "MANAGER_REVOKED", "USER", id,
+                before, String.join(", ", names), null);
     }
 }

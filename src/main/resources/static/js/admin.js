@@ -1,3 +1,6 @@
+import {dashboard} from './dashboard.js';
+import {mountNotices} from './notifications.js';
+import {disconnectChat} from './chat-socket.js';
 import {icon, consoleLinks, mountDrawer, table} from './portal.js';
 
 const el = id => document.getElementById(id);
@@ -35,6 +38,9 @@ const titles = {
     promotions:['Khuyến mãi & voucher','Theo dõi điều kiện áp dụng và lượt sử dụng mã giảm giá.'],
     reviews:['Quản lý đánh giá','Theo dõi phản hồi của khách hàng về sản phẩm.'],
     reports:['Báo cáo & thống kê','Số liệu tổng hợp theo năm đặt đơn của các đơn shop đã hoàn thành.'],
+    banners:['Banner trang chủ','Quản lý hình ảnh và lịch hiển thị trên trang chủ.'],
+    commissions:['Cấu hình hoa hồng','Quản lý tỷ lệ áp dụng khi đặt đơn. Thời gian theo giờ Việt Nam.'],
+    'audit-logs':['Nhật ký hệ thống','Tra cứu người thực hiện, lý do và các thay đổi đã ghi nhận.'],
     chat:['Chat hỗ trợ','Các cuộc trò chuyện bạn tham gia.']
 };
 const access = sessionStorage.getItem('ute-access');
@@ -58,7 +64,7 @@ async function api(path, method = 'GET') {
 const get = (path, query) => api('admin/console/' + path + (query ? '?' + new URLSearchParams(query) : ''));
 
 function setup() {
-    el('alerts').hidden = !me.roles.includes('CUSTOMER');
+    mountNotices();
     el('nav').innerHTML = consoleLinks(me.roles).map(([key,title,url]) => `<a href="${url}" ${key === section && url.startsWith('/admin') ? 'aria-current="page"' : ''}>${icon(key)}${title}</a>`).join('');
     el('profile').hidden = false;
     el('profile').setAttribute('aria-label','Hồ sơ ' + me.fullName);
@@ -66,6 +72,7 @@ function setup() {
     el('avatar').textContent = me.fullName.trim().split(/\s+/).at(-1).slice(0,1).toUpperCase();
     el('logout').hidden = false;
     el('logout').onclick = async () => {
+        disconnectChat();
         try { await api('auth/logout','POST'); }
         catch { el('notice').textContent = 'Không thể thu hồi phiên trên máy chủ.'; }
         sessionStorage.removeItem('ute-access');
@@ -73,7 +80,7 @@ function setup() {
         location.replace('/login');
     };
 }
-for (const id of ['store','menu','alerts','logout']) el(id).insertAdjacentHTML('afterbegin',icon(id));
+for (const id of ['store','menu','logout']) el(id).insertAdjacentHTML('afterbegin',icon(id));
 el('search').querySelector('button').innerHTML = icon('search');
 mountDrawer();
 
@@ -110,21 +117,17 @@ function orderTable(items) {
 }
 
 async function summary() {
-    const reports = section === 'reports';
-    const [data, recent] = await Promise.all([get('summary',{year}), reports ? null : get('orders')]);
+    const data = await get('summary',{year});
     const total = data.months.reduce((n,m) => n + m.total,0);
     const orders = data.months.reduce((n,m) => n + m.orders,0);
     const max = Math.max(1,...data.months.map(m => m.total));
     const months = Array.from({length:12},(_,i) => data.months.find(m => m.month === i+1) || {month:i+1,orders:0,total:0});
     const period = `<form class="tools"><input aria-label="Năm báo cáo" name="year" type="number" min="2000" max="9998" required value="${data.year}"><button>Xem</button></form>`;
     el('actions').innerHTML = period + printButton;
-    const cards = reports ? [
+    const cards = [
         ['Giá trị đơn hoàn thành',money(total),'reports'],['Đơn shop hoàn thành',count(orders),'orders'],
         ['Giá trị đơn trung bình',orders ? money(Math.round(total/orders)) : '—','promotions'],
         ['Tháng có đơn',count(data.months.length),'dashboard']
-    ] : [
-        ['Giá trị đơn ' + data.year, money(total),'reports'], ['Đơn shop ' + data.year, count(orders),'orders'],
-        ['Sản phẩm đã duyệt',count(data.productsApproved),'products'], ['Tài khoản',count(data.accounts),'users']
     ];
     const graph = `<article class="panel"><h2>Giá trị đơn theo tháng</h2><p>Đơn shop đã hoàn thành · Năm ${data.year}</p>
         <div class="chart">${months.map(m => {
@@ -135,11 +138,9 @@ async function summary() {
     const ranking = `<article class="panel"><h2>Sản phẩm bán chạy</h2>${data.products.length ?
         data.products.map(p => `<div class="rowline"><div>${escapeText(p.name)}<small>${count(p.units)} sản phẩm</small></div><b>${money(p.total)}</b></div>`).join('')
         : empty('Chưa có sản phẩm trong đơn hoàn thành.')}</article>`;
-    const bottom = reports ? `<article class="panel"><h2>Hiệu suất theo danh mục</h2><p>Tổng tiền hàng trước phí vận chuyển và giảm giá của đơn.</p>
+    const bottom = `<article class="panel"><h2>Hiệu suất theo danh mục</h2><p>Tổng tiền hàng trước phí vận chuyển và giảm giá của đơn.</p>
         ${table(['Danh mục','Số lượng bán','Tiền hàng'],data.categories.map(c => [escapeText(c.name),count(c.units),money(c.total)]))}</article>
-        <article class="panel"><h2>Thống kê theo tháng</h2>${table(['Tháng','Số đơn shop hoàn thành','Giá trị đơn'],months.map(m => [m.month,count(m.orders),money(m.total)]))}</article>`
-        : `<article class="panel"><div class="between"><h2>Đơn hàng gần đây</h2><a href="/admin/orders" class="link">Xem tất cả đơn hàng →</a></div>
-            ${orderTable(recent.items.slice(0,5))}</article>`;
+        <article class="panel"><h2>Thống kê theo tháng</h2>${table(['Tháng','Số đơn shop hoàn thành','Giá trị đơn'],months.map(m => [m.month,count(m.orders),money(m.total)]))}</article>`;
     return stats(cards) + `<div class="split">${graph}${ranking}</div>${bottom}`;
 }
 
@@ -182,14 +183,8 @@ async function orders() {
 }
 
 async function users() {
-    const data = await get('users',{q:term, role:input.get('role') || '',page});
-    const rows = data.items.map(u => [
-        `<b>${escapeText(u.name)}</b><small>#${u.id}</small>`,
-        escapeText(u.email) + (u.verified ? '' : '<small>Chưa xác thực</small>'),
-        escapeText(u.phone || '—'), u.roles.map(pill).join(''), date(u.createdAt), pill(u.status)
-    ]);
-    return `<section class="panel">${filter('Tên, email hoặc số điện thoại','role',['CUSTOMER','SELLER','MANAGER','ADMIN'])}
-        ${table(['Người dùng','Email','Điện thoại','Vai trò','Ngày tham gia','Trạng thái'],rows)}${pager(data)}</section>`;
+    const { userDirectory } = await import('./admin-users.js');
+    return userDirectory({me, input, term, page, stats, pill, pager, labels, count});
 }
 
 async function promotions() {
@@ -272,10 +267,19 @@ async function init() {
     const [title,intro] = titles[section];
     el('title').textContent = title;
     el('intro').textContent = intro;
-    const pages = {dashboard:summary,reports:summary,orders,promotions,reviews,users,chat};
-    el('view').innerHTML = await pages[section]();
+    if (section === 'dashboard') dashboard(el('view'), 'admin');
+    else if (section === 'banners') {
+        const {showBanners} = await import('./admin-banners.js');
+        await showBanners(el('view'));
+    } else if (['commissions','audit-logs'].includes(section)) {
+        const {adminOperations} = await import('./admin-operations.js');
+        await adminOperations(el('view'), section);
+    } else {
+        const pages = {reports:summary,orders,promotions,reviews,users,chat};
+        el('view').innerHTML = await pages[section]();
+    }
     el('notice').textContent = '';
-    document.title = el('title').textContent + ' | UTECommerce Admin';
+    document.title = el('title').textContent + ' | Quản trị UTECommerce';
     if (el('print')) el('print').onclick = () => window.print();
     if (section === 'chat') {
         el('view').onclick = event => {

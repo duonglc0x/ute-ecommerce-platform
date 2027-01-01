@@ -20,11 +20,21 @@ public class AuditLogController {
         return audit.operations(entityType, entityId, page, size);
     }
 
+    @GetMapping("/api/admin/audit-logs/{id}")
+    Entry detail(@PathVariable @Positive Long id) {
+        return audit.detail(id);
+    }
+
     @GetMapping("/api/admin/audit-logs")
-    Results<Entry> all(@RequestParam(required=false) @Size(max=100) String entityType,
+    Results<Entry> all(@RequestParam(required=false) @Positive Long actorId,
+                       @RequestParam(required=false) @Size(max=100) String action,
+                       @RequestParam(defaultValue="") @Size(max=100) String q,
+                       @RequestParam(required=false) java.time.LocalDate from,
+                       @RequestParam(required=false) java.time.LocalDate to,
+                       @RequestParam(required=false) @Size(max=100) String entityType,
                        @RequestParam(required=false) @Positive Long entityId,
                        @RequestParam(defaultValue="0") @Min(0) @Max(1000000) int page,
                        @RequestParam(defaultValue="15") @Min(1) @Max(100) int size) {
-        return audit.all(entityType, entityId, page, size);
+        return audit.search(entityType, entityId, actorId, action, q, from, to, page, size);
     }
 }

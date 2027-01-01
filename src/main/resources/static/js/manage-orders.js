@@ -3,7 +3,7 @@ import {esc, money, byId, field, select} from './manage-ui.js';
 import {statusNames, shipmentNames, requestNames, badge, time, paymentLabel} from './order-display.js';
 import {actionButtons, openOrder, runAction} from './manage-order-detail.js';
 
-const statuses = {orders:statusNames, shipments:shipmentNames, cancellations:requestNames};
+const statuses = {orders:statusNames, shipments:{...shipmentNames,COD_PENDING:'Đã giao, chờ thu COD'}, cancellations:requestNames};
 const statsNames = {
     orders:{TOTAL:'Tổng đơn hàng',...statusNames,PENDING_CANCELLATION:'Yêu cầu hủy đang chờ'},
     shipments:{TOTAL:'Tổng vận đơn',...shipmentNames,COD_PENDING:'Chờ thu COD',COD_COLLECTED:'Đã thu COD'},

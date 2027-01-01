@@ -154,6 +154,8 @@ class ManagerOperationsTests {
         assertThat(sku.getStockQuantity()).isEqualTo(7);
         assertThat(sku.getPrice()).isEqualByComparingTo(BigDecimal.TEN);
         assertAudit("PRODUCT_APPROVED", "PRODUCT_HIDDEN", "PRODUCT_RESTORED");
+        assertThat(em.createQuery("select count(n) from Notification n where n.user.id = :user and n.type = 'PRODUCT_APPROVED'", Long.class)
+                .setParameter("user", seller.getId()).getSingleResult()).isOne();
         read("dashboard").andExpect(jsonPath("$.recentActivity[0].action").value("PRODUCT_RESTORED"));
     }
 

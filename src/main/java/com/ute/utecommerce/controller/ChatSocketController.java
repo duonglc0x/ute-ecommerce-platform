@@ -2,6 +2,7 @@ package com.ute.utecommerce.controller;
 
 import com.ute.utecommerce.dto.Chat.*;
 import com.ute.utecommerce.service.ChatService;
+import com.ute.utecommerce.service.OperationNotifications;
 import jakarta.validation.Valid;
 import java.security.Principal;
 import java.util.Map;
@@ -20,6 +21,7 @@ import org.springframework.web.socket.messaging.AbstractSubProtocolEvent;
 import org.springframework.web.socket.messaging.SessionConnectedEvent;
 import org.springframework.web.socket.messaging.SessionDisconnectEvent;
 
+@lombok.extern.slf4j.Slf4j
 @Controller
 @RequiredArgsConstructor
 public class ChatSocketController {
@@ -36,6 +38,16 @@ public class ChatSocketController {
             headers.setSessionId(session.getId());
             headers.setLeaveMutable(true);
             messaging.convertAndSendToUser(user.getName(), queue, body, headers.getMessageHeaders());
+        }
+    }
+
+    @TransactionalEventListener
+    public void deliver(OperationNotifications.Ready event) {
+        try {
+            sendPrivate(event.recipient(), "/queue/notifications", event.body());
+        } catch (RuntimeException e) {
+            // The committed REST inbox remains authoritative even if the broker is down.
+            log.warn("Notification {} could not be delivered via STOMP", event.body().id());
         }
     }
 

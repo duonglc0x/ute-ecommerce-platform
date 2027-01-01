@@ -146,7 +146,13 @@ public class OrderQueryService {
             };
             date = board == Board.SHIPMENTS ? "s.shippedAt" : key + ".createdAt";
             page = Objects.requireNonNullElse(f.page(), 0);
-            status = parseStatus(f.status());
+            if (board == Board.SHIPMENTS && "COD_PENDING".equals(f.status())) {
+                status = null;
+                where.append(" and p.order.paymentMethod = 'COD' and p.order.paymentStatus = 'PENDING'")
+                     .append(" and p.status = DELIVERED and not exists (select r.id from CodReceipt r where r.shopOrder = p)");
+            } else {
+                status = parseStatus(f.status());
+            }
             if (shop != null) filter("p.shop.id = :shop", "shop", shop);
             if (customer != null) filter("p.order.user.id = :customer", "customer", customer);
             if (f.paymentMethod() != null) filter("p.order.paymentMethod = :method", "method", f.paymentMethod());

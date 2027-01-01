@@ -49,8 +49,17 @@ public class MediaService {
 
     Asset shopImage(Long shopId, ShopImage kind, MultipartFile file, String previousId) {
         String folder = "utecommerce/shops/" + (kind == ShopImage.LOGO ? "logos/" : "banners/") + shopId + "/";
+        return replacePublicImage(file, previousId, folder);
+    }
+
+    public Asset banner(MultipartFile file, String previousId) {
+        if (file == null) throw new ResponseStatusException(BAD_REQUEST, "Vui lòng chọn ảnh banner.");
+        return replacePublicImage(file, previousId, "utecommerce/banners/");
+    }
+
+    private Asset replacePublicImage(MultipartFile file, String previousId, String folder) {
         Asset saved = file == null ? null : upload(validate(file), folder, "upload");
-        // A legacy/shared URL or an ID outside this shop's namespace is never destroyed.
+        // A legacy/shared URL or an ID outside this namespace is never destroyed.
         if (previousId != null && previousId.startsWith(folder)
                 && previousId.substring(folder.length()).matches("[0-9a-f-]{36}")) {
             requireCloud();

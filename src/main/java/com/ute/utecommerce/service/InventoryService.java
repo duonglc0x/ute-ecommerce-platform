@@ -21,6 +21,7 @@ import static org.springframework.http.HttpStatus.*;
 @Transactional(readOnly = true)
 public class InventoryService {
     private static final int PAGE_SIZE = 20;
+    private final OperationNotifications notifications;
     private final SellerAccess seller;
     private final ProductVariantRepository variants;
     private final InventoryTransactionRepository transactions;
@@ -92,6 +93,8 @@ public class InventoryService {
             throw new ResponseStatusException(BAD_REQUEST, "Tồn kho vượt quá giới hạn cho phép.");
         }
         variant.setStockQuantity((int) after);
+        int threshold = variant.getReservedQuantity() + 5;
+        if (before > threshold && after <= threshold) notifications.lowStock(variant);
         InventoryTransaction entry = new InventoryTransaction();
         entry.setVariant(variant);
         entry.setOrderItem(line);

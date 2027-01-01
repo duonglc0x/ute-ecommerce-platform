@@ -31,6 +31,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
     private static final Set<String> SEND = Set.of("/app/chat.send", "/app/chat.read", "/app/chat.typing", "/app/chat.product");
     private static final Set<String> SUBSCRIBE = Set.of("/user/queue/messages", "/user/queue/chat-events",
             "/user/queue/chat-errors");
+    private static final String NOTIFICATIONS = "/user/queue/notifications";
+    private static final Set<String> ROLES = Set.of("ROLE_CUSTOMER", "ROLE_SELLER", "ROLE_MANAGER", "ROLE_ADMIN");
     private final TokenService tokens;
     private final Map<String,TokenService.SessionRef> identities = new ConcurrentHashMap<>();
     private final Map<String,WebSocketSession> sockets = new ConcurrentHashMap<>();
@@ -92,9 +94,8 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
 
     private Authentication authorize(TokenService.SessionRef ref) {
         var auth = tokens.resume(ref);
-        if (auth == null || auth.getAuthorities().stream().noneMatch(a ->
-                "ROLE_CUSTOMER".equals(a.getAuthority()) || "ROLE_SELLER".equals(a.getAuthority()))) {
-            throw new AccessDeniedException("Invalid chat session");
+        if (auth == null || auth.getAuthorities().stream().noneMatch(a -> ROLES.contains(a.getAuthority()))) {
+            throw new AccessDeniedException("Invalid socket session");
         }
         return auth;
     }
@@ -131,8 +132,11 @@ public class WebSocketConfig implements WebSocketMessageBrokerConfigurer {
                 }
                 var auth = authorize(identities.get(id));
                 String destination = h.getDestination();
-                boolean allowed = command == StompCommand.UNSUBSCRIBE || destination != null &&
-                        (command == StompCommand.SEND && SEND.contains(destination)
+                boolean chat = auth.getAuthorities().stream().anyMatch(a ->
+                        "ROLE_CUSTOMER".equals(a.getAuthority()) || "ROLE_SELLER".equals(a.getAuthority()));
+                boolean allowed = command == StompCommand.UNSUBSCRIBE
+                        || command == StompCommand.SUBSCRIBE && NOTIFICATIONS.equals(destination)
+                        || chat && destination != null && (command == StompCommand.SEND && SEND.contains(destination)
                         || command == StompCommand.SUBSCRIBE && SUBSCRIBE.contains(destination));
                 if (!allowed || h.getUser() == null || !auth.getName().equals(h.getUser().getName())) {
                     throw new AccessDeniedException("Forbidden destination");
