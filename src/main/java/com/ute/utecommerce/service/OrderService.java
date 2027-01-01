@@ -19,6 +19,7 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
+    private final OperationNotifications notifications;
     private final UserRepository users;
     private final CartRepository carts;
     private final CartItemRepository cartItems;
@@ -103,6 +104,7 @@ public class OrderService {
         }
         vouchers.recordUsages(order, parcels, preview.appliedVouchers());
         payments.open(order);
+        notifications.placed(order);
         if (cartItems.deleteSelected(cart.getId(), ids) != ids.size()) throw CheckoutService.missingItems();
         cart.setUpdatedAt(TokenService.now());
         return result(order, false);

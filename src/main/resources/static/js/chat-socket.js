@@ -3,12 +3,16 @@ let client, session, badgeSide, badgeTimer;
 let status = 'offline';
 let version = 0;
 const listeners = new Set();
+const noticeListeners = new Set();
+const subscriptions = new Set();
+const chatQueues = [['messages','message'], ['chat-events','read'], ['chat-errors','error']];
 const token = () => sessionStorage.getItem('ute-access');
 const notify = (type, value) => listeners.forEach(listener => listener(type, value));
 
 function setStatus(value) {
     status = value;
     notify('connection', status);
+    noticeListeners.forEach(listener => listener('connection', status));
 }
 
 export async function chatApi(path, {method = 'GET', body, signal} = {}) {
@@ -59,14 +63,38 @@ function updateBadge() {
 export function disconnectChat(reason = 'offline') {
     const closing = client;
     client = session = badgeSide = null;
+    subscriptions.clear();
     ++version;
     clearTimeout(badgeTimer);
     closing?.deactivate({force:true});
     setStatus(reason);
 }
 
+function subscribe(socket) {
+    // Staff-only accounts cannot subscribe to chat. Modules can mount in either order.
+    const queues = badgeSide || listeners.size ? [...chatQueues] : [];
+    if (noticeListeners.size) queues.push(['notifications', 'notification']);
+    for (const [queue, type] of queues) {
+        if (subscriptions.has(queue)) continue;
+        socket.subscribe('/user/queue/' + queue, frame => {
+            if (socket !== client || token() !== session) return;
+            const data = JSON.parse(frame.body);
+            if (type === 'notification') {
+                noticeListeners.forEach(listener => listener(type, data));
+                return;
+            }
+            notify(type, data);
+            if (type === 'message' || type === 'read' && !data.type) updateBadge();
+        });
+        subscriptions.add(queue);
+    }
+}
+
 function connect() {
-    if (client && session === token()) return;
+    if (client && session === token()) {
+        if (client.connected) subscribe(client);
+        return;
+    }
     if (client) disconnectChat();
     session = token();
     if (!session || !globalThis.StompJs) return setStatus('offline');
@@ -79,14 +107,8 @@ function connect() {
         debug:() => {},
         onConnect() {
             if (socket !== client || token() !== session) return;
-            for (const [queue, type] of [['messages','message'], ['chat-events','read'], ['chat-errors','error']]) {
-                socket.subscribe('/user/queue/' + queue, frame => {
-                    if (socket !== client || token() !== session) return;
-                    const data = JSON.parse(frame.body);
-                    notify(type, data);
-                    if (type === 'message' || type === 'read' && !data.type) updateBadge();
-                });
-            }
+            subscriptions.clear();
+            subscribe(socket);
             setStatus('connected');
             updateBadge();
         },
@@ -103,16 +125,23 @@ function connect() {
 }
 
 export function watchChatBadge(side) {
-    connect();
     badgeSide = side;
+    connect();
     updateBadge();
 }
 
 export function observeChat(listener) {
     connect();
     listeners.add(listener);
+    if (client?.connected) subscribe(client);
     listener('connection', status);
     return () => listeners.delete(listener);
+}
+
+export function observeNotices(listener) {
+    noticeListeners.add(listener);
+    connect();
+    return () => noticeListeners.delete(listener);
 }
 
 export function publishChat(action, data) {
@@ -128,6 +157,6 @@ if (typeof window !== 'undefined') {
         badgeSide = savedSide;
     });
     window.addEventListener('pageshow', event => {
-        if (event.persisted && (badgeSide || listeners.size)) connect();
+        if (event.persisted && (badgeSide || listeners.size || noticeListeners.size)) connect();
     });
 }

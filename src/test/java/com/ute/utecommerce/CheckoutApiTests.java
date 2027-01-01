@@ -200,6 +200,11 @@ class CheckoutApiTests {
         Long id = result.orderId();
         place(key,body).andExpect(status().isOk()).andExpect(jsonPath("$.orderId").value(id));
         place(key,mapper.writeValueAsString(draft(second))).andExpect(status().isConflict());
+        assertThat(count("select count(*) from notifications where type='ORDER_CREATED' and user_id=?",buyer)).isOne();
+        assertThat(count("""
+                select count(*) from notifications n join shop_orders so on so.shop_order_code=n.content
+                join shops s on s.id=so.shop_id where s.owner_id=n.user_id and so.order_id=? and n.type='ORDER_CREATED'
+                """,id)).isEqualTo(2);
         accounts.deleteAddress(buyer,address);
         sql.update("update product_variants set price=1 where id=?",red.getId());
         sql.update("update products set name='Changed' where id=?",red.getProduct().getId());
@@ -482,6 +487,7 @@ class CheckoutApiTests {
         assertThat(notifyBank(code,210000,104,"000000000000")).isEqualTo(200);
         assertThat(notifyBank(code,210000,105,"000000000000")).isEqualTo(200);
         assertThat(count("select count(*) from casso_events where payment_code=? and outcome='SUCCESS'",code)).isOne();
+        assertThat(count("select count(*) from notifications where type='PAYMENT_SUCCESS' and user_id=?",buyer)).isOne();
         assertThat(count("select count(*) from payment_sessions where session_code=? and status='SUCCESS'",code)).isOne();
         sql.update("update payment_sessions set expires_at='2001-01-01' where session_code=?",code);
         paymentService.expire(code);

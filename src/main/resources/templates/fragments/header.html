@@ -2,6 +2,7 @@
 <html lang="vi" xmlns:th="http://www.thymeleaf.org">
 <body>
 <header class="ute-head" th:fragment="header">
+    <link rel="stylesheet" href="/css/notifications.css">
     <script src="/webjars/stomp__stompjs/7.1.0/bundles/stomp.umd.min.js"></script>
     <div class="ute-bar">
         <div class="ute-width ute-bar-inner">
@@ -43,6 +44,7 @@
             <button type="submit" aria-label="Tìm kiếm"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg></button>
         </form>
         <nav class="ute-actions" aria-label="Tiện ích tài khoản">
+            <a href="/account/notifications" data-notifications hidden aria-label="Thông báo"></a>
             <a href="/account/messages" id="ute-inbox" aria-label="Tin nhắn" title="Tin nhắn" hidden>
                 <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 4h18v13H8l-5 4zM7 9h10M7 13h6"/></svg>
                 <b id="ute-unread" data-chat-unread hidden></b>

@@ -69,13 +69,13 @@ public class CustomerAccountService {
         }
     }
 
-    public Notices notices(Long actor, boolean unread, int page) {
-        var request = PageRequest.of(page,10);
-        var rows = unread ? notifications.findByUser_IdAndIsReadFalseOrderByCreatedAtDescIdDesc(actor,request)
-                          : notifications.findByUser_IdOrderByCreatedAtDescIdDesc(actor,request);
-        var items = rows.stream().map(n -> new Notice(n.getId(),n.getTitle(),n.getContent(),n.getType(),
-                n.getTargetUrl(),n.getIsRead(),n.getCreatedAt())).toList();
-        return new Notices(items,page,rows.getTotalPages(),notifications.countByUser_IdAndIsReadFalse(actor));
+    public long unread(Long actor) {
+        return notifications.countByUser_IdAndIsReadFalse(actor);
+    }
+
+    public Notices notices(Long actor, Boolean read, String type, int page) {
+        var rows = notifications.inbox(actor, read, type, PageRequest.of(page,10));
+        return new Notices(rows.stream().map(OperationNotifications::view).toList(), page, rows.getTotalPages(), unread(actor));
     }
 
     @Transactional

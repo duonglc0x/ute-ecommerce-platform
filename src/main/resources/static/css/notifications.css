@@ -1,0 +1,23 @@
+[data-notifications] { position:relative; }
+[data-notifications][hidden], [data-notifications] [hidden], #ute-news[hidden] { display:none !important; }
+button[data-notifications] { display:inline-grid; place-items:center; flex:none; width:40px; height:40px; border:0; padding:0; color:#162441; background:#f2f5fa; border-radius:50%; margin-left:auto; cursor:pointer; }
+header button[data-notifications] + #profile { margin-left:0; }
+[data-notifications] svg, #ute-news svg { width:21px; height:21px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linejoin:round; stroke-linecap:round; }
+[data-notifications] > b { position:absolute; top:-4px; right:-4px; min-width:19px; padding:0 4px; border-radius:16px; background:#e5b842; color:#101d34; font-size:11px; line-height:19px; text-align:center; }
+#ute-news, .ute-news-toast { position:fixed; z-index:1060; width:min(390px, calc(100vw - 16px)); background:white; color:#162441; border:1px solid #d7dfeb; border-radius:16px; box-shadow:0 12px 36px #12244826; font:14px/1.45 "Be Vietnam Pro",sans-serif; }
+#ute-news { display:flex; flex-direction:column; }
+#ute-news .ute-news-tools { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 14px; }
+#ute-news button { display:flex; text-align:left; justify-content:flex-start; align-items:flex-start; gap:10px; line-height:1.45; padding:8px; font-size:12px; font-weight:500; min-height:0; color:#194d83; border:0; background:none; cursor:pointer; }
+#ute-news button:disabled { opacity:.6; cursor:default; }
+#ute-news .ute-news-list { overflow:auto; overscroll-behavior:contain; text-align:center; max-height:54vh; }
+#ute-news .ute-news-item { width:100%; padding:13px 16px; border-top:1px solid #edf0f4; border-radius:0; font-size:13px; color:#334155; }
+#ute-news .ute-news-item.fresh { background:#fff9e8; color:#162441; }
+#ute-news svg { flex:none; margin-top:2px; }
+#ute-news .ute-news-item > span { display:grid; gap:3px; min-width:0; overflow-wrap:anywhere; }
+#ute-news .ute-news-item span span { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+#ute-news small { font-size:11px; color:#56637a; }
+#ute-news a { text-align:center; padding:13px; color:#194d83; font-weight:600; }
+#ute-news button:not(:disabled):hover, #ute-news a:hover { background:#eff5fe; }
+.ute-news-toast { bottom:20px; right:8px; color:white; background:#162441; padding:14px 18px; border-color:#d4a62a; }
+.ute-news-toast:empty { display:none; }
+@media (max-width:365px) { .ute-head .ute-actions { gap:3px; } .ute-head .ute-actions a { width:31px; height:31px; } }

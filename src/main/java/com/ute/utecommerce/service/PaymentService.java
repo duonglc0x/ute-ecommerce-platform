@@ -20,6 +20,7 @@ import static org.springframework.http.HttpStatus.*;
 @Service
 @RequiredArgsConstructor
 public class PaymentService {
+    private final OperationNotifications notifications;
     private final OrderRepository orders;
     private final ShopOrderRepository parcels;
     private final PaymentRepository payments;
@@ -82,11 +83,18 @@ public class PaymentService {
                 || !"VIETQR".equals(payment.getMethod())) return "WRONG_PROVIDER";
         if (!qr.accountNo().equals(accountNo) || !currentDestination(session,payment)) return "WRONG_ACCOUNT";
         if (amount.signum() <= 0 || amount.compareTo(payment.getAmount()) != 0 ||
-                amount.compareTo(order.getTotalAmount()) != 0) return "WRONG_AMOUNT";
-        if ("EXPIRED".equals(session.getStatus())) return "LATE";
+                amount.compareTo(order.getTotalAmount()) != 0) {
+            notifications.reconcile(order);
+            return "WRONG_AMOUNT";
+        }
+        if ("EXPIRED".equals(session.getStatus())) {
+            notifications.reconcile(order);
+            return "LATE";
+        }
         if (!pending(session,order)) return "CLOSED";
         if (!session.getExpiresAt().isAfter(TokenService.now())) {
             cancelExpired(order,all,session);
+            notifications.reconcile(order);
             return "LATE";
         }
         if (all.isEmpty() || all.stream().anyMatch(p -> p.getStatus() != ShopOrderStatus.PENDING)) return "ORDER_CHANGED";
@@ -96,6 +104,7 @@ public class PaymentService {
         payment.setPaidAt(TokenService.now());
         order.setPaymentStatus("SUCCESS");
         session.setStatus("SUCCESS");
+        notifications.paid(order, all);
         return "SUCCESS";
     }
 

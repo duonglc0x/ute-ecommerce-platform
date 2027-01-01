@@ -1,4 +1,5 @@
 import {cartCount, cartReady, wishlistReady, favorites, profile, clearSession} from './basket.js';
+import {mountNotices} from './notifications.js';
 import {watchChatBadge, disconnectChat} from './chat-socket.js';
 
 let timer;
@@ -49,6 +50,7 @@ async function initHeader() {
     };
     const me = await profile;
     if (sessionStorage.getItem('ute-access') !== token) return;
+    mountNotices();
     const side = me.roles.includes('CUSTOMER') ? 'CUSTOMER' : me.roles.includes('SELLER') ? 'SELLER' : null;
     if (side) {
         const inbox = document.getElementById('ute-inbox');
@@ -82,7 +84,7 @@ async function initHeader() {
         a.hidden = !me.roles.includes('CUSTOMER') || me.roles.includes('SELLER');
     });
     if (!me.roles.includes('CUSTOMER')) {
-        document.querySelectorAll('.ac-menu a[href="/account/addresses"],.ac-menu a[href="/account/notifications"],.ac-menu a[href="/account/orders"]')
+        document.querySelectorAll('.ac-menu a[href="/account/addresses"],.ac-menu a[href="/account/orders"]')
             .forEach(link => link.hidden = true);
         const admin = me.roles.includes('ADMIN');
         const manager = me.roles.includes('MANAGER');

@@ -19,6 +19,7 @@ import static org.springframework.http.HttpStatus.*;
 @RequiredArgsConstructor
 @Transactional
 public class ProductService {
+    private final OperationNotifications notifications;
     private final ProductRepository products;
     private final ProductImageRepository photos;
     private final ProductSpecificationRepository specs;
@@ -56,6 +57,7 @@ public class ProductService {
         saveSpecs(product, edit.specifications() == null ? List.of() : edit.specifications());
         options.saveAll(product, edit.variants(), actor);
         products.flush();
+        if (product.getStatus() == ProductStatus.ACTIVE) notifications.pending(product);
         return queries.detail(product, false);
     }
 
