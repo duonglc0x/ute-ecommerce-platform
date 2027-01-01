@@ -4,7 +4,9 @@ import com.ute.utecommerce.dto.Products.Results;
 import com.ute.utecommerce.entity.AuditLog;
 import com.ute.utecommerce.repository.AuditLogRepository;
 import com.ute.utecommerce.repository.UserRepository;
-import java.time.LocalDateTime;
+import java.time.*;
+import org.springframework.web.server.ResponseStatusException;
+import static org.springframework.http.HttpStatus.*;
 import java.util.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
@@ -39,7 +41,13 @@ public class AuditLogService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(Long actorId, String action, String entityType, Long entityId,
                        String before, String after, String reason) {
-        if (!OPERATIONS.contains(action) || !action.startsWith(entityType + "_")) {
+        boolean valid = switch (entityType) {
+            case "USER" -> Set.of("USER_BANNED", "USER_UNBANNED", "MANAGER_GRANTED", "MANAGER_REVOKED").contains(action);
+            case "BANNER" -> Set.of("BANNER_CREATED", "BANNER_UPDATED").contains(action);
+            case "COMMISSION" -> Set.of("COMMISSION_CREATED", "COMMISSION_UPDATED", "COMMISSION_EXPIRED").contains(action);
+            default -> OPERATIONS.contains(action) && action.startsWith(entityType + "_");
+        };
+        if (!valid) {
             throw new IllegalArgumentException("Loại thao tác không hợp lệ.");
         }
         var log = new AuditLog();
@@ -84,15 +92,42 @@ public class AuditLogService {
 
     private Results<Entry> query(String type, Long id, int page, int size, boolean admin) {
         var rows = logs.history(type, id, admin, OPERATIONS, PageRequest.of(page, size));
-        var items = rows.stream().map(row -> {
-            var actor = row.getUser();
-            return new Entry(row.getId(), actor == null ? null : actor.getId(),
-                    actor == null ? "Hệ thống" : actor.getFullName(), row.getAction(),
-                    row.getEntityType(), row.getEntityId(), state(row.getOldData()), state(row.getNewData()),
-                    row.getNewData() == null ? null : Objects.toString(row.getNewData().get("reason"), null),
-                    row.getCreatedAt());
-        }).toList();
-        return new Results<>(items, rows.getTotalPages(), rows.getTotalElements());
+        return entries(rows);
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public Results<Entry> search(String type, Long id, Long actorId, String action, String q,
+                                 LocalDate from, LocalDate to, int page, int size) {
+        if ((from != null && to != null && from.isAfter(to)) || LocalDate.MAX.equals(to)) {
+            throw new ResponseStatusException(BAD_REQUEST, "Khoảng ngày không hợp lệ.");
+        }
+        return entries(logs.search(type, id, actorId, action, q.strip(),
+                midnight(from), to == null ? null : midnight(to.plusDays(1)),
+                PageRequest.of(page, size)));
+    }
+
+    private LocalDateTime midnight(LocalDate day) {
+        return day == null ? null : day.atStartOfDay(ZoneId.of("Asia/Ho_Chi_Minh"))
+                .withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+    }
+
+    @PreAuthorize("hasRole('ADMIN')")
+    public Entry detail(Long id) {
+        return entry(logs.findById(id).orElseThrow(() -> new ResponseStatusException(
+                NOT_FOUND, "Không tìm thấy nhật ký.")));
+    }
+
+    private Results<Entry> entries(org.springframework.data.domain.Page<AuditLog> rows) {
+        return new Results<>(rows.stream().map(this::entry).toList(), rows.getTotalPages(), rows.getTotalElements());
+    }
+
+    private Entry entry(AuditLog row) {
+        var actor = row.getUser();
+        return new Entry(row.getId(), actor == null ? null : actor.getId(),
+                actor == null ? "Hệ thống" : actor.getFullName(), row.getAction(),
+                row.getEntityType(), row.getEntityId(), state(row.getOldData()), state(row.getNewData()),
+                row.getNewData() == null ? null : Objects.toString(row.getNewData().get("reason"), null),
+                row.getCreatedAt());
     }
 
     private static String state(Map<String,Object> data) {
