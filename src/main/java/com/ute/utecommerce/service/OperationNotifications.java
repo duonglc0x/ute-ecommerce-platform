@@ -5,14 +5,56 @@ import com.ute.utecommerce.repository.NotificationRepository;
 import com.ute.utecommerce.service.AuditLogService.OperationCommitted;
 import jakarta.persistence.EntityManager;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.support.TransactionSynchronization;
+import org.springframework.transaction.support.TransactionSynchronizationManager;
 
 /** Persist notices atomically with the decision. Only the integration event leaves after commit. */
 @Service
 @RequiredArgsConstructor
-class OperationNotifications {
+public class OperationNotifications {
     private final NotificationRepository notifications;
     private final EntityManager em;
+    private final ApplicationEventPublisher publisher;
+
+    public record OrderNotice(Long notificationId, Long recipientId, Long shopOrderId, String action) {}
+
+    void order(ShopOrder parcel, String action) {
+        String title = switch (action) {
+            case "ORDER_CREATED" -> "Cửa hàng có đơn mới";
+            case "ORDER_CONFIRMED" -> "Cửa hàng đã xác nhận đơn";
+            case "ORDER_PROCESSING" -> "Cửa hàng đang chuẩn bị hàng";
+            case "ORDER_SHIPPED" -> "Đã bàn giao vận chuyển";
+            case "ORDER_DELIVERED" -> "Đơn đã giao, vui lòng kiểm tra hàng";
+            case "ORDER_COMPLETED" -> "Khách đã xác nhận nhận hàng";
+            case "ORDER_CANCELLED" -> "Đơn hàng đã hủy";
+            case "CANCELLATION_REQUESTED" -> "Khách yêu cầu hủy đơn";
+            case "CANCELLATION_APPROVED" -> "Yêu cầu hủy đơn đã được chấp nhận";
+            case "CANCELLATION_REJECTED" -> "Yêu cầu hủy đơn bị từ chối";
+            case "COD_COLLECTED" -> "Đã ghi nhận thanh toán COD";
+            case "REFUND_REQUESTED" -> "Đã tạo yêu cầu hoàn tiền";
+            default -> throw new IllegalArgumentException("Sự kiện đơn hàng không hợp lệ");
+        };
+        boolean seller = switch (action) {
+            case "ORDER_CREATED", "ORDER_COMPLETED", "CANCELLATION_REQUESTED", "ORDER_CANCELLED" -> true;
+            default -> false;
+        };
+        var notice = new Notification();
+        notice.setUser(seller ? parcel.getShop().getOwner() : parcel.getOrder().getUser());
+        notice.setType(action);
+        notice.setContent(parcel.getShopOrderCode());
+        notice.setTitle(title);
+        notice.setTargetUrl(seller ? ("CANCELLATION_REQUESTED".equals(action) ? "/manage#cancellations" : "/manage#orders")
+                : "/account/orders/" + parcel.getOrder().getId());
+        notifications.save(notice);
+        var event = new OrderNotice(notice.getId(), notice.getUser().getId(), parcel.getId(), action);
+        TransactionSynchronizationManager.registerSynchronization(new TransactionSynchronization() {
+            @Override public void afterCommit() {
+                publisher.publishEvent(event);
+            }
+        });
+    }
 
     void saveFor(OperationCommitted event) {
         var title = switch (event.action()) {

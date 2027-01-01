@@ -21,7 +21,7 @@ class PaymentExpiry {
     public void sweep() {
         var overdue = sessions.findByStatusAndExpiresAtLessThanEqual("PENDING", TokenService.now(),
                 PageRequest.of(0, 100, Sort.by("expiresAt", "id")));
-        for (var session : overdue) {
+        for (var session : overdue.getContent()) {
             try {
                 payments.expire(session.getSessionCode());
             } catch (RuntimeException error) {

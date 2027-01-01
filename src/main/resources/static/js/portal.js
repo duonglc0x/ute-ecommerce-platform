@@ -4,6 +4,9 @@ const paths = {
     products:'M3 7l9-5 9 5v10l-9 5-9-5z M3 7l9 5 9-5 M12 12v10 M7.5 4.5l9 5',
     categories:'M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z',
     orders:'M4 6h16l1 15H3z M9 9V5a3 3 0 1 1 6 0v4',
+    shipments:'M3 17H1V5h13v12H8m6 0h2m5 0h2v-6l-4-4h-5m0 4h9M8 17a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0m13 0a2.5 2.5 0 1 0-5 0 2.5 2.5 0 1 0 5 0',
+    cancellations:'M4 6h16l1 15H3z M9 9V5a3 3 0 1 1 6 0v4M10 12l4 4m-4 0 4-4',
+    done:'M21 12a9 9 0 1 1-9-9 9 9 0 0 1 9 9ZM8 12l3 3 5-6',
     users:'M11 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M1 20v-2c0-5 12-5 12 0v2 M15 5a4 4 0 0 1 0 7 M17 15c3 0 5 2 5 5',
     inventory:'M2 21V8l10-5 10 5v13H2Z M6 21V11h12v10 M6 15h12 M6 18h12',
     promotions:'M3 3h9l10 10-9 9L3 12z M8 7a1 1 0 1 0 .01 0',
@@ -80,6 +83,7 @@ export function consoleLinks(roles) {
     if (admin || roles.includes('MANAGER')) pages.push(['manager','Trung tâm vận hành','/manager']);
     if (roles.includes('SELLER')) pages.push(
         ['shopProfile','Thông tin cửa hàng','/manage#shopProfile'],
+        ['orders','Quản lý đơn hàng','/manage#orders'], ['cancellations','Yêu cầu hủy đơn','/manage#cancellations'],
         ['products','Sản phẩm','/manage#products'], ['inventory','Tồn kho','/manage#inventory'],
         ['shopVouchers','Mã giảm giá shop','/manage#shopVouchers'],
         ['shopReviews','Đánh giá sản phẩm','/manage#shopReviews'],

@@ -4,7 +4,6 @@ import com.fasterxml.jackson.annotation.JsonUnwrapped;
 import com.ute.utecommerce.constant.*;
 import com.ute.utecommerce.service.AuditLogService.Entry;
 import jakarta.validation.constraints.*;
-import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
 
@@ -36,7 +35,4 @@ public final class ManagerOperations {
                            LocalDateTime createdAt, String status) {}
 
     public record Visibility(@NotNull Boolean visible, @Size(max=2000) String reason) {}
-
-    public record Parcel(Long id, String orderCode, String shopOrderCode, String shopName,
-                         BigDecimal totalAmount, ShopOrderStatus status, LocalDateTime createdAt) {}
 }

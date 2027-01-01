@@ -21,9 +21,8 @@ public class CustomerAccountService {
     private final AddressRepository addresses;
     private final NotificationRepository notifications;
     private final OrderRepository orders;
-    private final OrderStatusHistoryRepository events;
     private final CustomerAccountRepository account;
-    private final ReviewRepository reviews;
+    private final ParcelReader reader;
 
     public List<AddressView> addresses(Long actor) {
         return addresses.findByUser_IdOrderByIsDefaultDescIdAsc(actor).stream().map(this::view).toList();
@@ -106,40 +105,18 @@ public class CustomerAccountService {
     private List<Purchase> purchases(List<Order> rows, boolean detail) {
         if (rows.isEmpty()) return List.of();
         var parcels = account.parcels(rows.stream().map(Order::getId).toList());
-        var ids = parcels.stream().map(ShopOrder::getId).toList();
-        Map<Long,Long> reviewIds = ids.isEmpty() ? Map.of() : reviews.linksForParcels(ids).stream()
-                .collect(Collectors.toMap(ReviewRepository.Link::getItemId, ReviewRepository.Link::getReviewId));
-        Map<Long,List<Line>> lines = new HashMap<>();
-        for (var item : account.lines(ids)) {
-            var parcel = item.getShopOrder();
-            var state = ReviewService.eligibility(parcel.getStatus(), reviewIds.get(item.getId()));
-            lines.computeIfAbsent(parcel.getId(), key -> new ArrayList<>()).add(new Line(
-                    item.getProductName(), item.getVariantName(), item.getSku(), item.getImageUrl(),
-                    item.getUnitPrice(), item.getQuantity(), item.getTotalPrice(), item.getId(),
-                    state.canReview(), state.reviewed(), state.reviewId()));
-        }
-        Map<Long,Shipment> shipping = new HashMap<>();
-        Map<Long,List<StatusEvent>> timeline = new HashMap<>();
-        if (detail && !ids.isEmpty()) {
-            for (var event : events.findByShopOrder_IdInOrderByCreatedAtAscIdAsc(ids)) {
-                timeline.computeIfAbsent(event.getShopOrder().getId(), k -> new ArrayList<>())
-                        .add(new StatusEvent(event.getOldStatus(), event.getNewStatus(), event.getNote(), event.getCreatedAt()));
-            }
-        }
-        if (detail) account.shipments(ids).forEach(s -> shipping.put(s.getShopOrder().getId(),s));
-        Map<Long,List<Parcel>> byOrder = new HashMap<>();
-        for (var s : parcels) {
-            Shipment tracking = shipping.get(s.getId());
-            var parcel = new Parcel(s.getShop().getName(),s.getShopOrderCode(),s.getStatus(),
-                    tracking == null ? null : tracking.getProvider().getName(),
-                    tracking == null ? null : tracking.getTrackingNumber(),lines.getOrDefault(s.getId(),List.of()),
-                    s.getShop().getId(), s.getSubtotal(), s.getShippingFee(), s.getShopDiscount().add(s.getPlatformDiscount()),
-                    s.getTotalAmount(), s.getNote(), timeline.getOrDefault(s.getId(), List.of()));
-            byOrder.computeIfAbsent(s.getOrder().getId(), key -> new ArrayList<>()).add(parcel);
-        }
-        return rows.stream().map(o -> new Purchase(o.getId(),o.getOrderCode(),o.getCreatedAt(),o.getPaymentMethod(),
-                o.getPaymentStatus(),o.getTotalAmount(),o.getSubtotal(),o.getShippingFee(),o.getDiscountAmount(),
-                detail ? new AddressView(null,o.getReceiverName(),o.getReceiverPhone(),o.getProvince(),o.getDistrict(),
-                        o.getWard(),o.getAddressDetail(),false) : null,byOrder.getOrDefault(o.getId(), List.of()))).toList();
+        var data = reader.read(parcels, detail, true).stream()
+                .collect(Collectors.groupingBy(d -> d.parcel().getOrder().getId()));
+        return rows.stream().map(o -> {
+            var parts = data.getOrDefault(o.getId(), List.of());
+            var shops = parts.stream().map(ParcelReader.Data::customer).toList();
+            boolean closeQr = !parts.isEmpty() && parts.stream().allMatch(d -> d.funds().qrPending()
+                    && !d.pending() && d.parcel().getStatus() == ShopOrderStatus.PENDING);
+            return new Purchase(o.getId(), o.getOrderCode(), o.getCreatedAt(), o.getPaymentMethod(),
+                    o.getPaymentStatus(), o.getTotalAmount(), o.getSubtotal(), o.getShippingFee(), o.getDiscountAmount(),
+                    detail ? new AddressView(null, o.getReceiverName(), o.getReceiverPhone(), o.getProvince(),
+                            o.getDistrict(), o.getWard(), o.getAddressDetail(), false) : null, shops,
+                    OrderRules.aggregate(shops.stream().map(Parcel::status).toList()), closeQr);
+        }).toList();
     }
 }

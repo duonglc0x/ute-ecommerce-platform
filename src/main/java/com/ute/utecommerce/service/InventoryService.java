@@ -76,8 +76,10 @@ public class InventoryService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public void restoreExpired(OrderItem line) {
-        recordChange(line.getVariant(), line.getQuantity(), null, "QR_EXPIRED", "Hết hạn thanh toán VietQR", line);
+    public void restore(OrderItem line, Long actor) {
+        boolean expired = actor == null;
+        recordChange(line.getVariant(), line.getQuantity(), actor, expired ? "QR_EXPIRED" : "ORDER_CANCELLED",
+                expired ? "Hết hạn thanh toán VietQR" : "Hủy đơn " + line.getShopOrder().getShopOrderCode(), line);
     }
 
     private void recordChange(ProductVariant variant, int delta, Long actor, String type, String note, OrderItem line) {

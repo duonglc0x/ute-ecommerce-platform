@@ -1,6 +1,8 @@
 import {favorites, toggleFavorite, addToCart, profile as accountReady, wishlistReady, clearSession} from './basket.js';
 import {announce} from './site.js';
 import {showReview} from './reviews.js';
+import {statusNames, paymentNames, paymentLabel, badge, shipmentNames, refund, historyTimeline, tracking, requestSummary} from './order-display.js';
+import {bindBuyerActions, parcelTools, orderTools} from './customer-orders.js';
 
 const byId = id => document.getElementById(id);
 const content = byId('ac-content');
@@ -11,14 +13,6 @@ const page = Math.max(0, parseInt(params.get('page'),10) || 0);
 const path = location.pathname;
 const customer = '/customer';
 const token = sessionStorage.getItem('ute-access');
-const statusNames = {
-    PENDING:'Chờ xác nhận', CONFIRMED:'Đã xác nhận', PROCESSING:'Đang chuẩn bị', SHIPPING:'Đang giao',
-    DELIVERED:'Đã giao', COMPLETED:'Hoàn thành', CANCELLED:'Đã hủy', RETURNED:'Đã trả hàng'
-};
-const paymentNames = {
-    PENDING:'Chờ thanh toán', SUCCESS:'Đã thanh toán', PAID:'Đã thanh toán', FAILED:'Thanh toán thất bại',
-    CANCELLED:'Đã hủy', PARTIALLY_REFUNDED:'Hoàn tiền một phần', REFUNDED:'Đã hoàn tiền'
-};
 const paymentMethodName = method => method === 'COD' ? 'Thanh toán khi nhận hàng' :
     method === 'VIETQR' ? 'Chuyển khoản VietQR' : escape(method);
 const escape = text => String(text ?? '').replace(/[&<>"']/g, ch => ({
@@ -52,7 +46,7 @@ async function api(route, method = 'GET', body) {
             404:'Không tìm thấy dữ liệu.',
             409:'Dữ liệu đã thay đổi. Vui lòng tải lại trang.'
         };
-        const details = multipart ? await response.json().catch(() => null) : null;
+        const details = multipart || route.startsWith('/customer/shop-orders/') || route.startsWith('/customer/orders/') ? await response.json().catch(() => null) : null;
         const error = new Error(details?.message || messages[response.status] || 'Không thể hoàn tất yêu cầu. Vui lòng thử lại sau.');
         error.status = response.status;
         throw error;
@@ -246,6 +240,7 @@ function bindReviews(orders) {
     for (const line of lines) {
         if (!line.canReview && !line.reviewed) continue;
         const button = byId('rv-order-' + line.orderItemId);
+        if (!button) continue;
         handle(button, async () => {
             if (!line.reviewId) return composeReview(line,button);
             const dialog = byId('rv-sent');
@@ -346,11 +341,17 @@ function composeReview(line, button) {
     dialog.showModal();
 }
 
-function parcelCard(parcel, detail = false) {
-    return `<section class="ac-stack">
+function parcelCard(order, parcel, detail = false) {
+    const shipment = parcel.shipment;
+    return `<section class="ac-stack ord-parcel">
         <div class="ac-row"><strong>${escape(parcel.shopName)} · ${escape(parcel.shopOrderCode)}</strong>
-            <span class="ac-badge">${escape(statusNames[parcel.status] || parcel.status)}</span></div>
-        ${parcel.carrier ? `<p>Đơn vị vận chuyển · ${escape(parcel.carrier)} · ${escape(parcel.trackingNumber)}</p>` : ''}
+            ${badge(parcel.status)}</div>
+        <div>
+            <p>${paymentLabel(order.paymentMethod,parcel.paymentStatus)} · Cập nhật ${date(parcel.updatedAt || order.createdAt)}</p>
+            ${shipment && !detail ? `<p>${escape(shipment.carrier)} · ${escape(shipment.trackingNumber)}
+                ${badge(shipment.status,shipmentNames)}</p>` : ''}
+            ${refund(parcel)}
+        </div>
         ${parcel.items.map(item => `<div class="ac-item">
             ${image(item.imageUrl)}
             <div><strong>${escape(item.productName)}</strong><p>${escape(item.variantName || item.sku)} · ${currency(item.unitPrice)} × ${item.quantity}</p>
@@ -359,14 +360,29 @@ function parcelCard(parcel, detail = false) {
             </div>
             <strong class="ac-price">${currency(item.totalPrice)}</strong>
         </div>`).join('')}
-        ${detail ? `<div class="ac-row"><span>Phí giao hàng · ${currency(parcel.shippingFee)}</span>
+        <div class="ac-row">
+            <span>Phí giao hàng · ${currency(parcel.shippingFee)}</span>
             ${parcel.discountAmount ? '<span>Giảm giá · ' + currency(parcel.discountAmount) + '</span>' : ''}
-            <strong>Tổng của shop · ${currency(parcel.totalAmount)}</strong></div>
+            <strong>Tổng của shop · ${currency(parcel.totalAmount)}</strong>
+        </div>
+        ${parcel.hasPendingCancellation && !detail ? badge('PENDING',{PENDING:'Đang chờ duyệt hủy'}) : ''}
+        ${parcelTools(order,parcel)}
+        ${detail ? `
             ${parcel.note ? '<p>Ghi chú · ' + escape(parcel.note) + '</p>' : ''}
-            <ol class="border-start ps-4 mb-0">${parcel.history.map(event => `<li>
-                <strong>${escape(statusNames[event.newStatus] || event.newStatus)}</strong> · ${date(event.createdAt)}
-                <p>${escape(event.note)}</p></li>`).join('')}</ol>` : ''}
+            ${parcel.cancellations.map(requestSummary).join('')}
+            <div class="ord-columns">
+                <div><h2>Tiến trình đơn hàng</h2>${historyTimeline(parcel.history)}</div>
+                ${tracking(shipment)}
+            </div>` : ''}
     </section>`;
+}
+
+function orderUpdated(text) {
+    announce(text);
+    content.replaceChildren();
+    message('Đang cập nhật đơn hàng…');
+    const refresh = path === '/account/orders' ? orders() : detail();
+    refresh.then(() => message('')).catch(fail);
 }
 
 async function orders() {
@@ -376,22 +392,34 @@ async function orders() {
     const filter = new URLSearchParams({page,q});
     if (status) filter.set('status',status);
     const rows = await api(customer + '/orders?' + filter);
+    if (page > 0 && page >= rows.totalPages) {
+        location.replace(url({page:Math.max(0,rows.totalPages - 1)}));
+        return;
+    }
+    const orderTabs = {'':'Tất cả',PENDING:statusNames.PENDING, PROCESSING:statusNames.PROCESSING,
+        SHIPPING:statusNames.SHIPPING, DELIVERED:statusNames.DELIVERED,
+        COMPLETED:statusNames.COMPLETED, CANCELLED:statusNames.CANCELLED};
     const cards = rows.items.map(order => `<article class="ac-card ac-pad ac-stack">
         <div class="ac-row"><strong>Mã đơn · ${escape(order.orderCode)}</strong><span>${date(order.createdAt)}</span></div>
         <p>${paymentMethodName(order.paymentMethod)} · ${escape(paymentNames[order.paymentStatus] || order.paymentStatus)}</p>
-        ${order.shops.map(s => parcelCard(s)).join('')}
-        <div class="ac-row ac-border"><strong>Tổng tiền · <span class="ac-price">${currency(order.totalAmount)}</span></strong>
+        <strong>${escape(order.aggregateStatus)}</strong>
+        ${order.shops.filter(s => !status || s.status === status || (status === 'PROCESSING' && s.status === 'CONFIRMED'))
+            .map(s => parcelCard(order,s)).join('')}
+        ${orderTools(order)}
+        <div class="ac-row ac-border"><strong>Tổng đơn lúc đặt · <span class="ac-price">${currency(order.totalAmount)}</span></strong>
             <a href="/account/orders/${order.id}" class="ac-btn ac-gold">Xem chi tiết</a></div>
     </article>`).join('');
     content.innerHTML = `<div class="ac-card ac-pad ac-stack">
-        ${tabs({'':'Tất cả',...statusNames},'status',status)}
+        ${tabs(orderTabs,'status',status)}
         <form class="ac-tools" method="get">
             <input name="q" value="${escape(q)}" maxlength="255" type="search" aria-label="Tìm đơn hàng" placeholder="Tìm theo mã đơn hoặc tên sản phẩm">
             <input type="hidden" name="status" value="${escape(status)}">
             <button>Tìm kiếm</button>
         </form>
     </div>${cards || empty(q || status ? 'Không tìm thấy đơn hàng phù hợp' : 'Bạn chưa có đơn hàng nào',true)}${pager(rows.totalPages)}`;
+    content.querySelector('.ac-tabs [aria-current]')?.scrollIntoView({block:'nearest',inline:'nearest'});
     bindReviews(rows.items);
+    bindBuyerActions(content,rows.items,api,handle,orderUpdated);
 }
 
 function paymentHistory(info) {
@@ -415,8 +443,11 @@ async function detail() {
     const {delivery,paymentMethod} = order;
     const info = await api(customer + '/orders/' + order.id + '/payment').catch(() => null);
     const paymentStatus = info?.status || order.paymentStatus;
+    const paymentText = paymentMethod === 'COD' && paymentStatus === 'PENDING' && info?.collected > 0
+        ? 'Đã thu một phần' : paymentLabel(paymentMethod,paymentStatus);
     heading('Chi tiết đơn hàng #' + order.orderCode, 'Đặt ngày ' + date(order.createdAt));
     content.innerHTML = `<a href="/account/orders">← Quay lại đơn hàng</a>
+        <strong>${escape(order.aggregateStatus)}</strong>
         <div class="ac-two">
             <div class="ac-card ac-pad ac-stack"><h2>Địa chỉ nhận hàng</h2>
                 <strong>${escape(delivery.receiverName)} · ${escape(delivery.receiverPhone)}</strong>
@@ -424,16 +455,17 @@ async function detail() {
             </div>
             <div class="ac-card ac-pad ac-stack"><h2>Thanh toán</h2>
                 <strong>${paymentMethodName(paymentMethod)}</strong>
-                <p>${escape(paymentNames[paymentStatus] || paymentStatus)}</p>
+                <p>${paymentText}</p>
                 ${paymentMethod === 'COD' && info ? '<p>Đã thu · ' + currency(info.collected) + '</p>' : ''}
                 ${paymentMethod === 'VIETQR' && info?.canPay ?
                     '<a class="ac-btn ac-gold" href="/payment?paymentCode=' + encodeURIComponent(info.paymentCode) + '">Tiếp tục thanh toán</a>' : ''}
                 ${paymentMethod === 'VIETQR' && paymentStatus === 'PENDING' && info && !info.canPay ?
                     '<p>Phiên QR không còn khả dụng. Vui lòng không chuyển khoản.</p>' : ''}
+                ${orderTools(order,true)}
                 ${paymentHistory(info)}
             </div>
         </div>
-        ${order.shops.map(s => `<div class="ac-card ac-pad">${parcelCard(s,true)}</div>`).join('')}
+        ${order.shops.map(s => `<div class="ac-card ac-pad">${parcelCard(order,s,true)}</div>`).join('')}
         <div class="ac-card ac-pad ac-stack">
             <div class="ac-row">Tạm tính <strong>${currency(order.subtotal)}</strong></div>
             <div class="ac-row">Phí vận chuyển <strong>${currency(order.shippingFee)}</strong></div>
@@ -442,6 +474,7 @@ async function detail() {
             ${info && info.amount !== order.totalAmount ? '<div class="ac-row"><b>Số tiền sau điều chỉnh</b><strong>' + currency(info.amount) + '</strong></div>' : ''}
         </div>`;
     bindReviews([order]);
+    bindBuyerActions(content,[order],api,handle,orderUpdated);
 }
 
 async function notifications() {
@@ -458,7 +491,7 @@ async function notifications() {
         <div class="ac-row"><h2>${escape(n.title)}</h2><span>${date(n.createdAt)}</span></div>
         <p>${escape(n.content)}</p>
         <div class="ac-tools">
-            ${/^\/(?:products(?:\/[0-9]+)?|promotions|account\/orders(?:\/[0-9]+)?|seller\/register|manage#(?:shopProfile|products)|manager\/shops|shops\/[a-z0-9-]+)$/.test(n.targetUrl)
+            ${/^\/(?:products(?:\/[0-9]+)?|promotions|account\/orders(?:\/[0-9]+)?|seller\/register|manage#(?:shopProfile|products|orders|cancellations)|manager\/shops|shops\/[a-z0-9-]+)$/.test(n.targetUrl)
                 ? `<a class="ac-btn" href="${escape(n.targetUrl)}">Xem chi tiết</a>` : ''}
             ${n.isRead ? '' : `<button data-notice="${n.id}">Đánh dấu đã đọc</button>`}
         </div>

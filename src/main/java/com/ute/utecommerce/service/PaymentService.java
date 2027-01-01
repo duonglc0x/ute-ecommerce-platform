@@ -25,10 +25,7 @@ public class PaymentService {
     private final PaymentRepository payments;
     private final PaymentSessionRepository sessions;
     private final CodReceiptRepository receipts;
-    private final OrderItemRepository lines;
-    private final OrderStatusHistoryRepository history;
-    private final ProductVariantRepository variants;
-    private final InventoryService inventory;
+    private final OrderLifecycle lifecycle;
     private final VoucherService vouchers;
     private final CodService cod;
     private final VietQr qr;
@@ -128,21 +125,7 @@ public class PaymentService {
             return;
         }
         var open = all.stream().filter(s -> s.getStatus() == ShopOrderStatus.PENDING).toList();
-        var items = open.stream().flatMap(s -> lines.findByShopOrder_IdOrderByIdAsc(s.getId()).stream()).toList();
-        if (!items.isEmpty()) {
-            var ids = items.stream().map(i -> i.getVariant().getId()).distinct().sorted().toList();
-            if (variants.lockForCheckout(ids).size() != ids.size()) throw new IllegalStateException("Thiếu SKU cần hoàn kho");
-            items.forEach(inventory::restoreExpired);
-        }
-        for (var parcel : open) {
-            parcel.setStatus(ShopOrderStatus.CANCELLED);
-            var event = new OrderStatusHistory();
-            event.setShopOrder(parcel);
-            event.setOldStatus("PENDING");
-            event.setNewStatus("CANCELLED");
-            event.setNote("Hết hạn thanh toán VietQR");
-            history.save(event);
-        }
+        lifecycle.cancel(open, null, "Hết hạn thanh toán VietQR", false);
         vouchers.releaseCancelled(order,all);
         session.getPayment().setStatus(PaymentStatus.CANCELLED);
         order.setPaymentStatus("CANCELLED");

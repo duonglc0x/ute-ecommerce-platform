@@ -86,11 +86,4 @@ public class ManagerOperationsController {
     void visibility(@PathVariable @Positive Long id, @Valid @RequestBody Visibility input) {
         reviews.setVisibility(id, input.visible(), input.reason());
     }
-
-    @GetMapping("/orders")
-    Results<Parcel> orders(@RequestParam(defaultValue="") @Size(max=255) String q,
-                           @RequestParam(required=false) ShopOrderStatus status,
-                           @RequestParam(defaultValue="0") @Min(0) @Max(1000000) int page) {
-        return queries.orders(q.strip(), status, page);
-    }
 }
