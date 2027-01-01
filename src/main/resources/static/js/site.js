@@ -89,11 +89,11 @@ async function initHeader() {
         document.querySelectorAll('a[href="/account/orders"]').forEach(link => {
             if (link.matches('.ute-track')) link.hidden = true;
             if (link.hidden) return;
-            link.href = admin ? '/admin/orders' : manager ? '/manager/orders' : '/manage#products';
+            link.href = admin ? '/admin/orders' : manager ? '/manager/orders' : '/manage#orders';
             const title = link.querySelector('strong') || link;
-            title.textContent = admin ? 'Quản lý đơn hàng' : manager ? 'Theo dõi đơn hàng' : 'Kênh người bán';
+            title.textContent = manager ? 'Theo dõi đơn hàng' : 'Quản lý đơn hàng';
             const caption = link.querySelector('span');
-            if (caption) caption.textContent = admin || manager ? 'Tra cứu đơn trên sàn' : 'Quản lý sản phẩm và kho';
+            if (caption) caption.textContent = admin || manager ? 'Tra cứu đơn trên sàn' : 'Xử lý đơn của cửa hàng';
         });
     }
 }

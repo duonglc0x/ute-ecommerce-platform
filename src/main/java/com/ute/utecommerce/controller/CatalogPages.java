@@ -86,7 +86,7 @@ public class CatalogPages {
     }
 
     @GetMapping({"/manager", "/manager/shops", "/manager/products", "/manager/reviews",
-            "/manager/audit-logs", "/manager/orders"})
+            "/manager/audit-logs", "/manager/orders", "/manager/shipments", "/manager/cancellations"})
     String manager() {
         return "admin/manager";
     }

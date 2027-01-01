@@ -159,17 +159,6 @@ public class ManagerQueryService {
         }).toList();
     }
 
-    public Results<Parcel> orders(String q, ShopOrderStatus status, int page) {
-        return page("""
-                select o.id, o.order.orderCode, o.shopOrderCode, o.shop.name, o.totalAmount, o.status, o.createdAt
-                """, """
-                from ShopOrder o where (:status is null or o.status = :status)
-                  and (:q = '' or locate(lower(:q), lower(o.order.orderCode)) > 0
-                       or locate(lower(:q), lower(o.shopOrderCode)) > 0 or locate(lower(:q), lower(o.shop.name)) > 0)
-                """, "order by o.createdAt desc, o.id desc", Parcel.class, page,
-                query -> query.setParameter("q", q).setParameter("status", status));
-    }
-
     private long count(String filter) {
         return em.createQuery("select count(*) " + filter, Long.class).getSingleResult();
     }

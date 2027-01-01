@@ -26,10 +26,14 @@ public final class CustomerAccount {
     public record Parcel(String shopName, String shopOrderCode, ShopOrderStatus status,
                          String carrier, String trackingNumber, List<Line> items, Long shopId,
                          BigDecimal subtotal, BigDecimal shippingFee, BigDecimal discountAmount,
-                         BigDecimal totalAmount, String note, List<StatusEvent> history) {}
+                         BigDecimal totalAmount, String note, List<StatusEvent> history, Long id,
+                         LocalDateTime updatedAt, Fulfilment.Delivery shipment, String refundStatus, BigDecimal refundAmount,
+                         List<Fulfilment.Cancellation> cancellations, String paymentStatus, boolean canCancel,
+                         boolean canRequestCancellation, boolean canConfirmReceipt, boolean canTrackShipment,
+                         boolean hasPendingCancellation) {}
     public record Purchase(Long id, String orderCode, LocalDateTime createdAt, String paymentMethod,
                            String paymentStatus, BigDecimal totalAmount, BigDecimal subtotal,
                            BigDecimal shippingFee, BigDecimal discountAmount,
-                           AddressView delivery, List<Parcel> shops) {}
+                           AddressView delivery, List<Parcel> shops, String aggregateStatus, boolean canCancelOrder) {}
     public record History(List<Purchase> items, int page, int totalPages) {}
 }

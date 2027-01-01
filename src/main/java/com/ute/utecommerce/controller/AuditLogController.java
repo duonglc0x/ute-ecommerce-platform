@@ -13,7 +13,7 @@ public class AuditLogController {
     private final AuditLogService audit;
 
     @GetMapping("/api/manager/audit-logs")
-    Results<Entry> operations(@RequestParam(required=false) @Pattern(regexp="SHOP|PRODUCT|REVIEW") String entityType,
+    Results<Entry> operations(@RequestParam(required=false) @Pattern(regexp="SHOP|PRODUCT|REVIEW|SHIPMENT|COD|CANCELLATION|REFUND") String entityType,
                               @RequestParam(required=false) @Positive Long entityId,
                               @RequestParam(defaultValue="0") @Min(0) @Max(1000000) int page,
                               @RequestParam(defaultValue="15") @Min(1) @Max(100) int size) {

@@ -1,5 +1,6 @@
 import {icon, mountDrawer, portalRequest, table} from './portal.js';
-import {byId, esc, choices, money} from './manage-ui.js';
+import {showOrders} from './manage-orders.js';
+import {byId, esc, choices} from './manage-ui.js';
 import {labels, label, pill, auditState, time, productState, detailButton, logo, timeline, showDetail} from './manager-details.js';
 
 const section = location.pathname.split('/')[2] || 'dashboard';
@@ -11,6 +12,8 @@ const screens = {
     products:['Duyệt sản phẩm','products','Kiểm tra nội dung, hình ảnh, giá và tồn kho của từng biến thể.'],
     reviews:['Kiểm duyệt đánh giá','reviews','Xem nhận xét của khách hàng và phản hồi của người bán.'],
     orders:['Đơn hàng','orders','Theo dõi tình trạng đơn hàng của từng cửa hàng.'],
+    shipments:['Quản lý vận chuyển','shipments','Theo dõi hành trình, cập nhật giao hàng và xác nhận thu COD.'],
+    cancellations:['Yêu cầu hủy đơn','cancellations','Kiểm tra lý do và phản hồi yêu cầu hủy đơn.'],
     'audit-logs':['Nhật ký hoạt động','review','Tra cứu người thực hiện, thay đổi trạng thái và lý do.']
 };
 const url = key => key === 'dashboard' ? '/manager' : '/manager/' + key;
@@ -54,7 +57,6 @@ function metrics(data) {
             ['Tạm ngưng',data.suspendedShops,'SUSPENDED']],
         products:[['Tất cả sản phẩm',data.totalProducts],['Chờ duyệt',data.pendingProducts,'PENDING']],
         reviews:[['Đang hiển thị',data.visibleReviews,'VISIBLE'],['Đã ẩn',data.hiddenReviews,'HIDDEN']],
-        orders:[['Đang xử lý',data.processingOrders,'PROCESSING']]
     };
     const link = (key,[text,count,status],main = false) => {
         const href = url(key) + (status ? '?status=' + status : '');
@@ -94,9 +96,8 @@ const statusOptions = {
     shops:['PENDING','ACTIVE','REJECTED','SUSPENDED'],
     products:['PENDING','APPROVED','REJECTED','HIDDEN','DRAFT','INACTIVE'],
     reviews:['VISIBLE','HIDDEN'],
-    orders:['PENDING','CONFIRMED','PROCESSING','SHIPPING','DELIVERED','COMPLETED','CANCELLED','RETURNED']
 };
-const hints = {shops:'Tên cửa hàng hoặc chủ cửa hàng', products:'Tên sản phẩm, cửa hàng hoặc SKU', reviews:'Sản phẩm, người đánh giá hoặc nội dung', orders:'Mã đơn hoặc tên cửa hàng'};
+const hints = {shops:'Tên cửa hàng hoặc chủ cửa hàng', products:'Tên sản phẩm, cửa hàng hoặc SKU', reviews:'Sản phẩm, người đánh giá hoặc nội dung'};
 function dropdown(name,title,items) {
     return `<label>${title}<select name="${name}">${choices(items,input.get(name) || '')}</select></label>`;
 }
@@ -104,12 +105,13 @@ function filters(categories) {
     let fields = '';
     if (section === 'audit-logs') {
         if (admin) fields += dropdown('scope','Phạm vi',[['','Vận hành'],['system','Toàn hệ thống']]);
-        fields += dropdown('entityType','Đối tượng',[['','Tất cả'],['SHOP','Cửa hàng'],['PRODUCT','Sản phẩm'],['REVIEW','Đánh giá']])
+        fields += dropdown('entityType','Đối tượng',[['','Tất cả'],['SHOP','Cửa hàng'],['PRODUCT','Sản phẩm'],['REVIEW','Đánh giá'],
+            ['SHIPMENT','Vận chuyển'],['COD','Thu COD'],['CANCELLATION','Hủy đơn'],['REFUND','Hoàn tiền']])
             + `<label>Mã đối tượng<input type="number" min="1" name="entityId" value="${esc(input.get('entityId'))}"></label>`;
     } else {
         fields += `<label class="ops-query">Từ khóa<input type="search" name="q" maxlength="255" value="${esc(input.get('q'))}" placeholder="${hints[section]}"></label>`;
         fields += dropdown('status','Trạng thái',[['','Tất cả'],...statusOptions[section].map(value =>
-            [value,value === 'PENDING' && section === 'orders' ? 'Chờ xác nhận' : labels[value]])]);
+            [value,labels[value]])]);
         if (section === 'shops') {
             fields += `<label>Đăng ký từ<input type="date" name="from" value="${esc(input.get('from'))}"></label>
                 <label>Đến ngày<input type="date" name="to" value="${esc(input.get('to'))}"></label>`
@@ -136,6 +138,10 @@ function wireFilters() {
         for (const [key,value] of new FormData(form)) if (value.trim()) args.set(key,value.trim());
         location.assign(url(section) + '?' + args);
     };
+    wireShopFilter();
+}
+
+function wireShopFilter() {
     const shop = byId('shop-id');
     if (!shop) return;
     let timer;
@@ -167,9 +173,6 @@ function list(items) {
             `<div class="ops-excerpt">${esc(r.comment || '—')}</div>${r.images.length ? `<small>${r.images.length} ảnh</small>` : ''}
                 ${r.sellerReply ? `<small class="ops-excerpt">Cửa hàng · ${esc(r.sellerReply)}</small>` : ''}`,
             time(r.createdAt),pill(r.status),detailButton(section,r.id)]));
-        case 'orders': return table(['Mã đơn hàng','Mã đơn cửa hàng','Cửa hàng','Tổng tiền','Trạng thái','Ngày đặt'],items.map(o => [
-            esc(o.orderCode),esc(o.shopOrderCode),esc(o.shopName),money(o.totalAmount),
-            o.status === 'PENDING' ? '<span class="pill warn">Chờ xác nhận</span>' : pill(o.status),time(o.createdAt)]));
         case 'audit-logs': return table(['Thời gian','Người thực hiện','Thao tác','Đối tượng','Thay đổi','Lý do'],items.map(log => [
             time(log.createdAt),esc(log.actorName || 'Hệ thống'),label(log.action),
             label(log.entityType) + ' #' + esc(log.entityId),auditState(log,log.before) + ' → ' + auditState(log,log.after),esc(log.reason || '—')]));
@@ -194,6 +197,8 @@ async function load() {
     try {
         if (section === 'dashboard') {
             view.innerHTML = dashboard(await portalRequest('manager/dashboard'));
+        } else if (['orders','shipments','cancellations'].includes(section)) {
+            showOrders(view,'manager',section,wireShopFilter);
         } else {
             const audit = section === 'audit-logs';
             const system = audit && admin && input.get('scope') === 'system';

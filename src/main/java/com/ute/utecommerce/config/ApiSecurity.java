@@ -35,7 +35,7 @@ public class ApiSecurity {
                         .requestMatchers(HttpMethod.GET, "/", "/products", "/products/*", "/manage",
                                 "/seller/register", "/shops/*", "/api/shops/*", "/api/shops/*/products",
                                 "/manager", "/manager/shops", "/manager/products", "/manager/reviews",
-                                "/manager/audit-logs", "/manager/orders",
+                                "/manager/audit-logs", "/manager/orders", "/manager/shipments", "/manager/cancellations",
                                 "/login", "/register", "/forgot-password", "/reset-password", "/verify",
                                 "/cart", "/checkout", "/payment", "/order-success", "/about", "/contact", "/promotions",
                                 "/account", "/account/addresses", "/account/orders", "/account/orders/*",

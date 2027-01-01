@@ -3,6 +3,7 @@
       th:replace="~{fragments/account :: page('Tài khoản', ~{::tools})}">
 <body>
 <th:block th:fragment="tools">
+    <dialog th:replace="~{admin/manage :: editor}"></dialog>
     <form id="ac-profile" class="ac-card ac-pad ac-stack" method="post" hidden>
         <div class="ac-profile-fields">
             <div class="ac-stack">

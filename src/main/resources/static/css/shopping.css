@@ -1,6 +1,6 @@
 .shopping {
     --sh-navy: #162441;
-    --sh-line: #e2e8f0;
+    --sh-line: #cfd8e6;
     --sh-muted: #52627a;
     --sh-price: #805b0a;
     width: min(1280px, calc(100% - 48px));

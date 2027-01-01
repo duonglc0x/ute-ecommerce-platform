@@ -14,7 +14,8 @@ public interface CustomerAccountRepository extends Repository<Order, Long> {
     @Query("""
             select o from Order o where o.user.id = :actor
               and (:status is null or exists (
-                select s.id from ShopOrder s where s.order = o and s.status = :status))
+                select s.id from ShopOrder s where s.order = o
+                  and (s.status = :status or (:status = PROCESSING and s.status = CONFIRMED))))
               and (:q = '' or locate(lower(:q),lower(o.orderCode)) > 0 or exists (
                 select i.id from OrderItem i where i.shopOrder.order = o and
                   (locate(lower(:q),lower(i.productName)) > 0 or locate(lower(:q),lower(i.shopOrder.shopOrderCode)) > 0)))

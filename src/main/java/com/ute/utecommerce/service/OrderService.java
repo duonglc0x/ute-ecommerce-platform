@@ -26,7 +26,7 @@ public class OrderService {
     private final OrderRepository orders;
     private final ShopOrderRepository shopOrders;
     private final OrderItemRepository lines;
-    private final OrderStatusHistoryRepository history;
+    private final OrderLifecycle lifecycle;
     private final PaymentService payments;
     private final VoucherService vouchers;
     private final CommissionConfigRepository commissions;
@@ -99,12 +99,7 @@ public class OrderService {
             }
             parcel.setCommissionAmount(commission);
             parcel.setSellerRevenue(group.subtotal().subtract(group.shopDiscount()).subtract(commission));
-            var event = new OrderStatusHistory();
-            event.setShopOrder(parcel);
-            event.setChangedBy(buyer);
-            event.setNewStatus(parcel.getStatus().name());
-            event.setNote("Khách hàng đặt hàng thành công");
-            history.save(event);
+            lifecycle.created(parcel, actor);
         }
         vouchers.recordUsages(order, parcels, preview.appliedVouchers());
         payments.open(order);

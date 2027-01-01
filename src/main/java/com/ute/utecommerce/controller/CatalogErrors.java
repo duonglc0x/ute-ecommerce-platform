@@ -16,7 +16,7 @@ import org.springframework.web.server.ResponseStatusException;
         CartController.class, WishlistController.class, CheckoutController.class, CustomerAccountController.class,
         PaymentController.class, VoucherController.class, VoucherManagementController.class,
         ReviewController.class, ChatController.class, AuditLogController.class,
-        ShopController.class, ManagerOperationsController.class})
+        ShopController.class, ManagerOperationsController.class, OrderWorkflowController.class})
 public class CatalogErrors {
     // Multipart limits may be reached before MVC resolves a controller.
     @RestControllerAdvice

@@ -31,7 +31,10 @@ public class AuditLogService {
     private static final Set<String> OPERATIONS = Set.of(
             "SHOP_REGISTERED", "SHOP_RESUBMITTED", "SHOP_UPDATED", "SHOP_APPROVED",
             "SHOP_REJECTED", "SHOP_SUSPENDED", "SHOP_REACTIVATED", "PRODUCT_APPROVED",
-            "PRODUCT_REJECTED", "PRODUCT_HIDDEN", "PRODUCT_RESTORED", "REVIEW_HIDDEN", "REVIEW_RESTORED");
+            "PRODUCT_REJECTED", "PRODUCT_HIDDEN", "PRODUCT_RESTORED", "REVIEW_HIDDEN", "REVIEW_RESTORED",
+            "SHIPMENT_TRACKING", "SHIPMENT_OUT_FOR_DELIVERY", "SHIPMENT_FAILED", "SHIPMENT_RETRY",
+            "SHIPMENT_DELIVERED", "COD_COLLECTED", "CANCELLATION_APPROVED", "CANCELLATION_REJECTED",
+            "REFUND_REQUESTED");
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void record(Long actorId, String action, String entityType, Long entityId,

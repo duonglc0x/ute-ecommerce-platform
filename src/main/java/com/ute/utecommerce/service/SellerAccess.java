@@ -13,6 +13,13 @@ import static org.springframework.http.HttpStatus.FORBIDDEN;
 public class SellerAccess {
     private final ShopRepository shops;
 
+    // Suspension blocks new sales, but does not release a seller from existing orders.
+    public Shop orderShop(Long userId) {
+        return shops.findByOwner_Id(userId)
+                .filter(s -> s.getStatus() == ShopStatus.ACTIVE || s.getStatus() == ShopStatus.SUSPENDED)
+                .orElseThrow(() -> new ResponseStatusException(FORBIDDEN, "Bạn không có cửa hàng để xử lý đơn."));
+    }
+
     public Shop requireShop(Long userId) {
         var shopForActor = org.springframework.transaction.support.TransactionSynchronizationManager
                 .isCurrentTransactionReadOnly() ? shops.findByOwner_Id(userId) : shops.lockByOwnerId(userId);

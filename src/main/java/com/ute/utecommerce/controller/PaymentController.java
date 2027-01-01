@@ -7,6 +7,7 @@ import com.ute.utecommerce.service.PaymentService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.Positive;
 import lombok.RequiredArgsConstructor;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
@@ -36,9 +37,11 @@ public class PaymentController {
         return payments.view(actor,null,code,true);
     }
 
-    @PostMapping("/api/admin/orders/{orderId}/parcels/{parcelId}/cod")
+    @PostMapping({"/api/admin/orders/{orderId}/parcels/{parcelId}/cod",
+            "/api/manager/orders/{orderId}/parcels/{parcelId}/cod"})
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void collect(@PathVariable Long orderId, @PathVariable Long parcelId, @Valid @RequestBody Payments.Collection input) {
+    void collect(@PathVariable @Positive Long orderId, @PathVariable @Positive Long parcelId,
+                 @Valid @RequestBody Payments.Collection input) {
         cod.collect(orderId,parcelId,input.amount());
     }
 

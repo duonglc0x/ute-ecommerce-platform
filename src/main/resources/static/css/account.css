@@ -2,8 +2,8 @@
     --ac-navy: #162441;
     --ac-gold: #d4a62a;
     --ac-muted: #52627a;
-    --ac-line: #dfe5ed;
-    --ac-ground: #f5f6f8;
+    --ac-line: #cfd8e6;
+    --ac-ground: #e8edf5;
     background: var(--ac-ground);
     color: var(--ac-navy);
     font: 14px/1.6 "Be Vietnam Pro","Segoe UI",sans-serif;

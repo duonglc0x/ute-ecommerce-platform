@@ -14,7 +14,13 @@ export const labels = {
     SHOP_RESUBMITTED:'Gửi lại hồ sơ', SHOP_SUSPENDED:'Tạm ngưng cửa hàng', SHOP_REACTIVATED:'Khôi phục cửa hàng',
     SHOP_UPDATED:'Cập nhật cửa hàng', PRODUCT_APPROVED:'Duyệt sản phẩm', PRODUCT_REJECTED:'Từ chối sản phẩm',
     PRODUCT_HIDDEN:'Ẩn sản phẩm', PRODUCT_RESTORED:'Khôi phục sản phẩm', REVIEW_HIDDEN:'Ẩn đánh giá',
-    REVIEW_RESTORED:'Hiện lại đánh giá'
+    REVIEW_RESTORED:'Hiện lại đánh giá',
+    SHIPMENT:'Vận đơn', COD:'Thu COD', CANCELLATION:'Yêu cầu hủy', REFUND:'Hoàn tiền',
+    SHIPMENT_TRACKING:'Cập nhật hành trình', SHIPMENT_OUT_FOR_DELIVERY:'Giao đến khách',
+    SHIPMENT_DELIVERED:'Giao thành công', SHIPMENT_FAILED:'Giao thất bại', SHIPMENT_RETRY:'Giao lại',
+    COD_COLLECTED:'Xác nhận thu COD', CANCELLATION_APPROVED:'Duyệt hủy đơn',
+    CANCELLATION_REJECTED:'Từ chối hủy đơn', REFUND_REQUESTED:'Yêu cầu hoàn tiền',
+    IN_TRANSIT:'Đang vận chuyển', OUT_FOR_DELIVERY:'Giao đến khách', FAILED:'Thất bại', SUCCESS:'Thành công'
 };
 export const label = key => esc(Object.hasOwn(labels,key) ? labels[key] : key || '—');
 export function auditState(entry, value) {

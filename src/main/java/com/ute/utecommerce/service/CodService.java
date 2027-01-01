@@ -20,20 +20,26 @@ public class CodService {
     private final PaymentRepository payments;
     private final CodReceiptRepository receipts;
     private final UserRepository users;
+    private final AuditLogService audit;
+    private final OperationNotifications notifications;
+    private final OrderCancelRequestRepository requests;
 
     // Shipping must lock the parent order before its parcels. Only a trusted collector may confirm cash.
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public void collect(Long orderId, Long parcelId, BigDecimal amount) {
         var auth = SecurityContextHolder.getContext().getAuthentication();
         if (auth == null || !(auth.getPrincipal() instanceof Long actor) ||
-                auth.getAuthorities().stream().noneMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()))) {
+                auth.getAuthorities().stream().noneMatch(a -> "ROLE_ADMIN".equals(a.getAuthority())
+                        || "ROLE_MANAGER".equals(a.getAuthority()))) {
             throw new ResponseStatusException(FORBIDDEN, "Bạn không có quyền xác nhận thu tiền.");
         }
         var order = orders.findLockedById(orderId).orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
         var all = parcels.findLockedByOrder_IdOrderByIdAsc(orderId);
         var parcel = all.stream().filter(p -> p.getId().equals(parcelId)).findFirst()
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
-        if (parcel.getStatus() != ShopOrderStatus.DELIVERED && parcel.getStatus() != ShopOrderStatus.COMPLETED) {
+        OrderRules.requireOperator(parcel, actor);
+        if (parcel.getStatus() != ShopOrderStatus.DELIVERED ||
+                requests.existsByShopOrder_IdAndStatus(parcelId, OrderCancelRequestStatus.PENDING)) {
             throw new ResponseStatusException(CONFLICT, "Chỉ thu COD cho kiện hàng đã giao.");
         }
         if (amount == null || amount.compareTo(parcel.getTotalAmount()) != 0) {
@@ -48,10 +54,12 @@ public class CodService {
         receipt.setPayment(payment);
         receipt.setShopOrder(parcel);
         receipt.setCollectedBy(users.getReferenceById(actor));
-        receipt.setAmount(amount);
+        receipt.setAmount(parcel.getTotalAmount());
         receipt.setCollectedAt(TokenService.now());
         receipts.save(receipt);
         reconcile(payment, all);
+        audit.record(actor, "COD_COLLECTED", "COD", receipt.getId(), "PENDING", "SUCCESS", null);
+        notifications.order(parcel, "COD_COLLECTED");
     }
 
     Payment pending(Order order) {
