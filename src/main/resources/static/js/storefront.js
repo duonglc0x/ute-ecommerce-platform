@@ -67,3 +67,14 @@ async function render() {
 if (!deals) getJson('/api/catalog/options').then(data => departments(data.categories))
     .catch(() => announce('Không thể tải danh mục.'));
 render().catch(() => { byId('loading').textContent = 'Không thể tải danh sách sản phẩm. Vui lòng thử lại.'; });
+
+const track = document.querySelector('.banner-track');
+if (track) {
+    document.querySelectorAll('.banner-tools button').forEach((button, index) => {
+        button.onclick = () => {
+            const count = track.children.length;
+            const current = Math.round(track.scrollLeft / track.clientWidth);
+            track.scrollLeft = ((current + (index ? 1 : -1) + count) % count) * track.clientWidth;
+        };
+    });
+}

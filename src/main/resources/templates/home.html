@@ -16,7 +16,18 @@
 <a class="skip" href="#main">Đến nội dung chính</a>
 <header th:replace="~{fragments/header :: header}"></header>
 <main id="main" tabindex="-1">
-<section class="store-hero">
+<section class="ute-width home-banners" th:unless="${#lists.isEmpty(banners)}" aria-label="Ưu đãi nổi bật">
+    <div class="banner-track" tabindex="0">
+        <a th:each="banner : ${banners}" th:href="${banner.targetUrl}">
+            <img th:src="${banner.imageUrl}" th:alt="${banner.title}" referrerpolicy="no-referrer">
+        </a>
+    </div>
+    <div class="banner-tools" th:if="${#lists.size(banners) > 1}">
+        <button type="button" aria-label="Banner trước">←</button>
+        <button type="button" aria-label="Banner tiếp theo">→</button>
+    </div>
+</section>
+<section class="store-hero" th:if="${#lists.isEmpty(banners)}">
     <div class="hero-content">
         <span class="hero-kicker"><span class="hero-dot" aria-hidden="true"></span>Tinh hoa mua sắm hiện đại</span>
         <h1>Nâng tầm trải nghiệm.<br>Khám phá sự khác biệt.</h1>

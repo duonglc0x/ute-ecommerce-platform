@@ -41,7 +41,7 @@ public class ApiSecurity {
                                 "/account", "/account/addresses", "/account/orders", "/account/orders/*",
                                 "/account/wishlist", "/account/notifications", "/admin", "/admin/orders",
                                 "/admin/orders/*", "/admin/users", "/admin/promotions", "/admin/chat",
-                                "/admin/reviews", "/admin/reports", "/ws", "/account/messages",
+                                "/admin/reviews", "/admin/reports", "/admin/banners", "/admin/commissions", "/admin/audit-logs", "/ws", "/account/messages",
                                 "/webjars/stomp__stompjs/7.1.0/bundles/stomp.umd.min.js",
                                 "/api/products/*/reviews", "/api/products/*/reviews/summary",
                                 "/api/catalog/options", "/api/catalog/products", "/api/catalog/products/*").permitAll()

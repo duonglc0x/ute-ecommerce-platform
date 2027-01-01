@@ -815,3 +815,10 @@ main small {
     transition: none;
   }
 }
+
+.home-banners { position:relative; margin-block:18px; }
+.banner-track { display:flex; overflow-x:auto; scroll-snap-type:x mandatory; border-radius:15px; }
+.banner-track a { flex:0 0 100%; scroll-snap-align:start; }
+.banner-track img { width:100%; max-height:470px; object-fit:contain; display:block; }
+.banner-tools { position:absolute; right:12px; bottom:12px; display:flex; gap:6px; }
+.banner-tools button { border:1px solid #dfe5ee; background:white; color:#162441; font-size:20px; width:44px; height:44px; border-radius:50%; }
