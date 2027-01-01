@@ -23,6 +23,8 @@ class AccountApiTests {
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
     @Autowired AuditLogRepository logs;
+    @Autowired RoleRepository roles;
+    @Autowired UserRoleRepository grants;
     @MockitoBean JavaMailSender mail;
 
     private ResultActions auth(String route, String body) throws Exception {
@@ -119,15 +121,33 @@ class AccountApiTests {
         admin.setEmail("admin@example.org");
         admin.setFullName("Admin");
         admin.setPasswordHash("disabled");
+        admin.setStatus(com.ute.utecommerce.constant.UserStatus.ACTIVE);
+        admin.setEmailVerified(true);
         users.save(admin);
+        var role = new com.ute.utecommerce.entity.Role();
+        role.setName("ADMIN");
+        var grant = new com.ute.utecommerce.entity.UserRole();
+        grant.setUser(admin);
+        grant.setRole(roles.save(role));
+        grants.save(grant);
         var principal = org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated(
                 admin.getId(),null,org.springframework.security.core.authority.AuthorityUtils.createAuthorityList("ROLE_ADMIN"));
         var asAdmin = org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.authentication(principal);
-        mvc.perform(put("/api/admin/users/" + id + "/roles").with(asAdmin).contentType("application/json")
-                .content("{\"roles\":[\"SELLER\"]}")).andExpect(status().isOk()).andExpect(jsonPath("$.roles[0]").value("SELLER"));
+        String legacy = "/api/admin/users/" + id;
+        String url = "/api/admin/console/users/" + id;
+        for (String roleName : java.util.List.of("SELLER", "ADMIN")) {
+            mvc.perform(put(legacy + "/roles").with(asAdmin).contentType("application/json")
+                    .content("{\"roles\":[\"" + roleName + "\"]}")).andExpect(status().is4xxClientError());
+        }
+        mvc.perform(put(legacy + "/status").with(asAdmin).contentType("application/json")
+                .content("{\"status\":\"BANNED\"}")).andExpect(status().is4xxClientError());
+        mvc.perform(post(url + "/grant-manager").with(asAdmin)).andExpect(status().isNoContent());
         me(jwt).andExpect(status().isUnauthorized());
-        mvc.perform(put("/api/admin/users/" + id + "/status").with(asAdmin).contentType("application/json")
-                .content("{\"status\":\"BANNED\"}")).andExpect(status().isOk());
+        var managed = field(auth("login",login), "accessToken");
+        me(managed).andExpect(status().isOk()).andExpect(jsonPath("$.roles.length()").value(2))
+                .andExpect(jsonPath("$.roles",org.hamcrest.Matchers.containsInAnyOrder("CUSTOMER","MANAGER")));
+        mvc.perform(post(url + "/ban").with(asAdmin).contentType("application/json")
+                .content("{\"reason\":\"Vi phạm quy định\"}")).andExpect(status().isNoContent());
         auth("login",login).andExpect(status().isUnauthorized());
         org.junit.jupiter.api.Assertions.assertEquals(2,logs.count());
     }

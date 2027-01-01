@@ -96,15 +96,14 @@ class ManagerAccessTests {
                 "/api/admin/console/chat", "/api/chat/conversations", "/api/seller/products", "/api/customer/orders")) {
             mvc.perform(get(url).header("Authorization", bearer(ops))).andExpect(status().isForbidden());
         }
-        String permissions = "/api/admin/users/" + manager.getId() + "/roles";
-        var body = "{\"roles\":[\"CUSTOMER\"]}";
-        mvc.perform(put(permissions).contentType("application/json").content(body)
+        String permissions = "/api/admin/console/users/" + manager.getId() + "/revoke-manager";
+        mvc.perform(post(permissions)
                 .header("Authorization",bearer(ops))).andExpect(status().isForbidden());
-        mvc.perform(put(permissions).contentType("application/json").content(body)
-                .header("Authorization",bearer(admin))).andExpect(status().isOk());
+        mvc.perform(post(permissions)
+                .header("Authorization",bearer(admin))).andExpect(status().isNoContent());
         mvc.perform(get(dashboard).header("Authorization",bearer(ops))).andExpect(status().isUnauthorized());
         mvc.perform(get("/api/admin/audit-logs?entityType=USER").header("Authorization",bearer(admin)))
-                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].action").value("CHANGE_ROLES"));
+                .andExpect(status().isOk()).andExpect(jsonPath("$.items[0].action").value("MANAGER_REVOKED"));
         mvc.perform(get("/api/manager/audit-logs").header("Authorization",bearer(admin)))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.items[?(@.entityType == 'USER')]").isEmpty());
     }
@@ -155,5 +154,100 @@ class ManagerAccessTests {
         });
         assertThat(events.stream(OperationCommitted.class).count()).isEqualTo(before);
         assertThat(notifications.countByUser_IdAndIsReadFalse(buyer.getId())).isEqualTo(3);
+    }
+
+    @Test
+    void adminBanRestoresStatusButNeverRevivesTokens() throws Exception {
+        var actor = person("ADMIN");
+        var admin = bearer(login(actor));
+        var target = person("CUSTOMER");
+        var session = login(target);
+        var url = "/api/admin/console/users/" + target.getId();
+        String reason = "{\"reason\":\"Vi phạm quy định\"}";
+        mvc.perform(post("/api/admin/console/users/" + actor.getId() + "/ban").header("Authorization",admin)
+                .contentType("application/json").content(reason)).andExpect(status().isForbidden());
+        for (var account : List.of(target, person("SELLER"), person("MANAGER"))) {
+            var token = bearer(login(account));
+            mvc.perform(get(url).header("Authorization",token)).andExpect(status().isForbidden());
+            mvc.perform(post(url + "/ban").header("Authorization",token)
+                    .contentType("application/json").content(reason)).andExpect(status().isForbidden());
+        }
+        mvc.perform(post(url + "/ban").header("Authorization",admin)
+                .contentType("application/json").content("{\"reason\":\"   \"}")).andExpect(status().isBadRequest());
+        mvc.perform(post(url + "/ban").header("Authorization",admin)
+                .contentType("application/json").content(reason)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/account").header("Authorization",bearer(session))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/login").contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("email", target.getEmail(), "password", "test-only-123"))))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(get(url).header("Authorization", admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.person.status").value("BANNED"))
+                .andExpect(jsonPath("$.history[0].action").value("USER_BANNED"))
+                .andExpect(jsonPath("$.history[0].reason").value("Vi phạm quy định"))
+                .andExpect(jsonPath("$.parcels.completedAmount").value(0));
+        mvc.perform(post(url + "/unban").header("Authorization",admin)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/account").header("Authorization",bearer(session))).andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/refresh").contentType("application/json")
+                .content(json.writeValueAsBytes(Map.of("refreshToken",session.refreshToken()))))
+                .andExpect(status().isUnauthorized());
+        checkClaims(login(target), "CUSTOMER");
+        var legacy = person("CUSTOMER");
+        legacy.setStatus(UserStatus.BANNED);
+        users.save(legacy);
+        mvc.perform(post("/api/admin/console/users/" + legacy.getId() + "/unban").header("Authorization", admin))
+                .andExpect(status().isConflict());
+        assertThat(users.findById(legacy.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.BANNED);
+        for (UserStatus original : List.of(UserStatus.PENDING, UserStatus.INACTIVE)) {
+            var pending = person("CUSTOMER");
+            pending.setEmailVerified(original != UserStatus.PENDING);
+            pending.setStatus(original);
+            users.save(pending);
+            var path = "/api/admin/console/users/" + pending.getId();
+            mvc.perform(post(path + "/ban").header("Authorization",admin)
+                    .contentType("application/json").content(reason)).andExpect(status().isNoContent());
+            mvc.perform(post(path + "/unban").header("Authorization",admin)).andExpect(status().isNoContent());
+            assertThat(users.findById(pending.getId()).orElseThrow().getStatus()).isEqualTo(original);
+        }
+    }
+
+    @Test
+    void grantAndRevokeAffectOnlyManagerAndProtectTheLastAdmin() throws Exception {
+        var actor = person("ADMIN");
+        var admin = bearer(login(actor));
+        var buyer = person("CUSTOMER");
+        buyer.setPhone("0912345001");
+        users.save(buyer);
+        var seller = new UserRole();
+        seller.setUser(buyer);
+        seller.setRole(ensureRole("SELLER"));
+        grants.save(seller);
+        String base = "/api/admin/console/users";
+        String path = base + "/" + buyer.getId();
+        mvc.perform(post(base + "/" + actor.getId() + "/grant-manager").header("Authorization",admin))
+                .andExpect(status().isForbidden());
+        mvc.perform(post(path + "/grant-manager").header("Authorization",admin)).andExpect(status().isNoContent());
+        mvc.perform(post(path + "/grant-manager").header("Authorization",admin)).andExpect(status().isConflict());
+        var managed = login(buyer);
+        checkClaims(managed, "CUSTOMER", "SELLER", "MANAGER");
+        mvc.perform(get("/api/manager/dashboard").header("Authorization",bearer(managed))).andExpect(status().isOk());
+        mvc.perform(get(base).param("q",buyer.getPhone()).param("role","MANAGER").param("status","ACTIVE")
+                .param("sort","name").param("from","2020-01-01").param("to","2099-12-31")
+                .header("Authorization", admin)).andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].roles.length()").value(3))
+                .andExpect(jsonPath("$.counts.total").value((int)users.count()));
+        mvc.perform(get(base + "?from=2027-02-02&to=2027-02-01").header("Authorization",admin))
+                .andExpect(status().isBadRequest());
+        mvc.perform(post(path + "/revoke-manager").header("Authorization",admin)).andExpect(status().isNoContent());
+        mvc.perform(get("/api/manager/dashboard").header("Authorization",bearer(managed))).andExpect(status().isUnauthorized());
+        checkClaims(login(buyer), "CUSTOMER", "SELLER");
+        var other = person("ADMIN");
+        String reason = "{\"reason\":\"Chuyển công tác\"}";
+        var oldAdmin = bearer(login(other));
+        mvc.perform(post(base + "/" + other.getId() + "/ban").header("Authorization",admin)
+                .contentType("application/json").content(reason)).andExpect(status().isNoContent());
+        mvc.perform(post(base + "/" + actor.getId() + "/ban").header("Authorization",oldAdmin)
+                .contentType("application/json").content(reason)).andExpect(status().isUnauthorized());
+        assertThat(users.findById(actor.getId()).orElseThrow().getStatus()).isEqualTo(UserStatus.ACTIVE);
     }
 }

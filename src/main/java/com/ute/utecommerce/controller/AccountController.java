@@ -74,14 +74,4 @@ public class AccountController {
     List<Account> list(@RequestParam(defaultValue="0") int page, @RequestParam(required=false) String email) {
         return accounts.list(page, email);
     }
-
-    @PutMapping("/admin/users/{id}/roles")
-    Account roles(@AuthenticationPrincipal Long actor, @PathVariable Long id, @Valid @RequestBody Permissions body) {
-        return accounts.administer(actor, id, body.roles(), null);
-    }
-
-    @PutMapping("/admin/users/{id}/status")
-    Account status(@AuthenticationPrincipal Long actor, @PathVariable Long id, @Valid @RequestBody Status body) {
-        return accounts.administer(actor, id, null, body.status());
-    }
 }

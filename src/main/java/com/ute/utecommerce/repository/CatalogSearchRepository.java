@@ -13,7 +13,7 @@ public interface CatalogSearchRepository extends Repository<ProductVariant, Long
     String VISIBLE = """
             from ProductVariant v join v.product p join p.shop s left join p.brand b
             where p.deletedAt is null and p.status = ACTIVE and p.approvalStatus = APPROVED
-              and s.status = ACTIVE and (b.id is null or b.status = 'ACTIVE')
+              and s.status = ACTIVE and s.owner.status <> BANNED and (b.id is null or b.status = 'ACTIVE')
               and p.category.id in :categoryIds and v.status = 'ACTIVE'
             """;
     String FILTERS = """

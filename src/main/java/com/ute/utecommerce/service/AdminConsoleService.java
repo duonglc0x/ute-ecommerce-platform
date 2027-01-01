@@ -1,6 +1,8 @@
 package com.ute.utecommerce.service;
 
 import com.ute.utecommerce.dto.AdminConsole.*;
+import com.ute.utecommerce.constant.UserStatus;
+import java.time.ZoneId;
 import com.ute.utecommerce.entity.ConversationMember;
 import com.ute.utecommerce.entity.ConversationMemberId;
 import com.ute.utecommerce.entity.Order;
@@ -17,6 +19,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 import static java.util.stream.Collectors.joining;
 import static org.springframework.http.HttpStatus.NOT_FOUND;
+import static org.springframework.http.HttpStatus.BAD_REQUEST;
 
 @Service
 @RequiredArgsConstructor
@@ -24,6 +27,8 @@ import static org.springframework.http.HttpStatus.NOT_FOUND;
 public class AdminConsoleService {
     private static final int SIZE = 12;
     private final EntityManager em;
+    private final AuditLogService audit;
+    private static final ZoneId VIETNAM = ZoneId.of("Asia/Ho_Chi_Minh");
 
     private <T> Slice<T> slice(TypedQuery<T> query, int page) {
         var rows = query.setFirstResult(page * SIZE).setMaxResults(SIZE + 1).getResultList();
@@ -124,24 +129,86 @@ public class AdminConsoleService {
         return new Reviews(distribution, results);
     }
 
-    public Slice<Person> users(String q, String role, int page) {
+    private static LocalDateTime start(LocalDate day) {
+        // @CreationTimestamp uses the JVM clock. Hibernate converts to the JDBC timezone.
+        return day.atStartOfDay(VIETNAM).withZoneSameInstant(ZoneId.systemDefault()).toLocalDateTime();
+    }
+
+    private UserCounts userCounts() {
+        var month = LocalDate.now(VIETNAM).withDayOfMonth(1);
+        var counts = em.createQuery("""
+                select count(u), count(case when u.status = ACTIVE then 1 end),
+                    count(case when u.status = BANNED then 1 end),
+                    count(case when u.createdAt >= :start and u.createdAt < :end then 1 end)
+                from User u
+                """, Object[].class).setParameter("start", start(month))
+                .setParameter("end", start(month.plusMonths(1))).getSingleResult();
+        var roles = new HashMap<String,Long>();
+        em.createQuery("select g.role.name, count(g) from UserRole g group by g.role.name", Object[].class)
+                .getResultList().forEach(row -> roles.put((String)row[0], (Long)row[1]));
+        return new UserCounts((long)counts[0], (long)counts[1], (long)counts[2], (long)counts[3],
+                roles.getOrDefault("CUSTOMER", 0L), roles.getOrDefault("SELLER", 0L),
+                roles.getOrDefault("MANAGER", 0L), roles.getOrDefault("ADMIN", 0L));
+    }
+
+    public People users(String q, String role, UserStatus status, LocalDate from, LocalDate to, String sort, int page) {
+        if ((from != null && to != null && from.isAfter(to)) || LocalDate.MAX.equals(to))
+            throw new ResponseStatusException(BAD_REQUEST, "Khoảng ngày đăng ký không hợp lệ.");
+        String order = switch (sort) {
+            case "oldest" -> "order by u.createdAt, u.id";
+            case "name" -> "order by u.fullName, u.id";
+            case "newest" -> "order by u.createdAt desc, u.id desc";
+            default -> throw new ResponseStatusException(BAD_REQUEST, "Cách sắp xếp không hợp lệ.");
+        };
         var accounts = slice(em.createQuery("""
                 select u from User u where (:q = '' or locate(lower(:q),lower(u.fullName)) > 0
                     or locate(lower(:q),lower(u.email)) > 0 or locate(:q,u.phone) > 0)
                     and (:role = '' or exists (select 1 from UserRole g where g.user = u and g.role.name = :role))
-                order by u.id desc
-                """, User.class).setParameter("q", q.strip()).setParameter("role", role), page);
-        if (accounts.items().isEmpty()) return new Slice<>(List.of(), false);
+                    and (:status is null or u.status = :status)
+                    and (:start is null or u.createdAt >= :start) and (:end is null or u.createdAt < :end)
+                """ + order, User.class).setParameter("q", q.strip()).setParameter("role", role)
+                .setParameter("status", status).setParameter("start", from == null ? null : start(from))
+                .setParameter("end", to == null ? null : start(to.plusDays(1))), page);
+        return new People(people(accounts.items()), accounts.hasNext(), userCounts());
+    }
+
+    private List<Person> people(List<User> accounts) {
+        if (accounts.isEmpty()) return List.of();
         var roles = new HashMap<Long, List<String>>();
         for (var row : em.createQuery("""
                 select g.user.id, g.role.name from UserRole g where g.user in :users order by g.role.name
-                """, Object[].class).setParameter("users", accounts.items()).getResultList()) {
+                """, Object[].class).setParameter("users", accounts).getResultList()) {
             roles.computeIfAbsent((Long) row[0], k -> new ArrayList<>()).add((String) row[1]);
         }
-        var items = accounts.items().stream().map(u -> new Person(u.getId(), u.getFullName(), u.getEmail(),
-                u.getPhone(), u.getStatus(), u.getEmailVerified(), u.getCreatedAt(),
-                roles.getOrDefault(u.getId(), List.of()))).toList();
-        return new Slice<>(items, accounts.hasNext());
+        return accounts.stream().map(u -> new Person(u.getId(), u.getFullName(), u.getEmail(),
+                u.getPhone(), u.getStatus(), u.getEmailVerified(), u.getCreatedAt().atZone(ZoneId.systemDefault()).toInstant(),
+                roles.getOrDefault(u.getId(), List.of()), u.getAvatarUrl())).toList();
+    }
+
+    public UserDetail person(Long id) {
+        var user = em.find(User.class, id);
+        if (user == null) throw new ResponseStatusException(NOT_FOUND);
+        var orders = em.createQuery("select count(o) from Order o where o.user.id = :id", Long.class)
+                .setParameter("id", id).getSingleResult();
+        var counts = em.createQuery("""
+                select count(case when s.status = COMPLETED then 1 end),
+                    count(case when s.status = CANCELLED then 1 end),
+                    coalesce(sum(case when s.status = COMPLETED then s.totalAmount else 0 end), 0)
+                from ShopOrder s where s.order.user.id = :id
+                """, OrderCounts.class).setParameter("id", id).getSingleResult();
+        var recent = em.createQuery("""
+                select o.id, o.orderCode, s.shopOrderCode, s.status, s.totalAmount
+                from ShopOrder s join s.order o where o.user.id = :id order by o.createdAt desc, s.id desc
+                """, CustomerOrder.class).setParameter("id", id).setMaxResults(5).getResultList();
+        var shop = em.createQuery("""
+                select s.id, s.name, s.status,
+                    (select count(p) from Product p where p.shop = s and p.deletedAt is null),
+                    (select count(o) from ShopOrder o where o.shop = s),
+                    (select coalesce(sum(o.sellerRevenue), 0) from ShopOrder o where o.shop = s and o.status = COMPLETED)
+                from Shop s where s.owner.id = :id
+                """, OwnedShop.class).setParameter("id", id).getSingleResultOrNull();
+        return new UserDetail(people(List.of(user)).getFirst(), orders, counts, recent, shop,
+                audit.all("USER", id, 0, 10).items());
     }
 
     public Slice<ConversationRow> chat(Long actor, String q, int page) {

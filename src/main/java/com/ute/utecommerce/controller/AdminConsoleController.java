@@ -2,7 +2,12 @@ package com.ute.utecommerce.controller;
 
 import com.ute.utecommerce.dto.AdminConsole.*;
 import com.ute.utecommerce.service.AdminConsoleService;
+import com.ute.utecommerce.constant.UserStatus;
+import com.ute.utecommerce.service.AccountService;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
+import java.time.LocalDate;
+import org.springframework.http.HttpStatus;
 import lombok.RequiredArgsConstructor;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
@@ -12,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 @RequiredArgsConstructor
 public class AdminConsoleController {
     private final AdminConsoleService console;
+    private final AccountService accounts;
 
     @GetMapping("/summary")
     Summary summary(@RequestParam(required=false) @Min(2000) @Max(9998) Integer year) {
@@ -37,10 +43,42 @@ public class AdminConsoleController {
     }
 
     @GetMapping("/users")
-    Slice<Person> users(@RequestParam(defaultValue="") @Size(max=255) String q,
-                        @RequestParam(defaultValue="") @Size(max=30) String role,
-                        @RequestParam(defaultValue="0") @Min(0) @Max(1000000) int page) {
-        return console.users(q, role, page);
+    People users(@RequestParam(defaultValue="") @Size(max=255) String q,
+                 @RequestParam(defaultValue="") @Pattern(regexp="|CUSTOMER|SELLER|MANAGER|ADMIN") String role,
+                 @RequestParam(required=false) UserStatus status,
+                 @RequestParam(required=false) LocalDate from, @RequestParam(required=false) LocalDate to,
+                 @RequestParam(defaultValue="newest") String sort,
+                 @RequestParam(defaultValue="0") @Min(0) @Max(1000000) int page) {
+        return console.users(q, role, status, from, to, sort, page);
+    }
+
+    @GetMapping("/users/{id}")
+    UserDetail person(@PathVariable @Positive Long id) {
+        return console.person(id);
+    }
+
+    @PostMapping("/users/{id}/ban")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void ban(@AuthenticationPrincipal Long actor, @PathVariable @Positive Long id, @Valid @RequestBody Ban body) {
+        accounts.ban(actor, id, body.reason());
+    }
+
+    @PostMapping("/users/{id}/unban")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void unban(@AuthenticationPrincipal Long actor, @PathVariable @Positive Long id) {
+        accounts.unban(actor, id);
+    }
+
+    @PostMapping("/users/{id}/grant-manager")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void grantManager(@AuthenticationPrincipal Long actor, @PathVariable @Positive Long id) {
+        accounts.manager(actor, id, true);
+    }
+
+    @PostMapping("/users/{id}/revoke-manager")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void revokeManager(@AuthenticationPrincipal Long actor, @PathVariable @Positive Long id) {
+        accounts.manager(actor, id, false);
     }
 
     @GetMapping("/reviews")
