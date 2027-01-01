@@ -12,8 +12,10 @@
     <link rel="stylesheet" href="/css/chat.css">
     <link rel="stylesheet" href="/css/reviews.css">
     <link rel="stylesheet" href="/css/orders.css">
+    <link rel="stylesheet" href="/css/notifications.css">
     <script src="/webjars/stomp__stompjs/7.1.0/bundles/stomp.umd.min.js"></script>
     <script type="module" th:src="@{/js/manage.js}" src="/js/manage.js"></script>
+    <link rel="stylesheet" href="/css/dashboard.css">
 </head>
 <body>
 <main id="welcome">
@@ -51,6 +53,7 @@
             <nav class="crumb" aria-label="Đường dẫn"><a href="/">Trang chủ</a> / Quản lý / <b id="trail"></b></nav>
             <nav class="d-flex align-items-center gap-2">
                 <a class="browse" href="/">Mua sắm</a>
+                <button type="button" data-notifications hidden aria-label="Thông báo"></button>
                 <button id="logout">Đăng xuất</button>
             </nav>
         </div>

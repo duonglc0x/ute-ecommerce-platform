@@ -1,3 +1,5 @@
+import {dashboard} from './dashboard.js';
+import {mountNotices} from './notifications.js';
 import {icon, consoleLinks} from './portal.js';
 import {showOrders} from './manage-orders.js';
 import {showShop} from './shop-form.js';
@@ -10,6 +12,7 @@ import {editProduct, reviewProduct} from './product-editor.js';
 import {voucherActions, voucherCells} from './manage-vouchers.js';
 
 const screens = {
+    dashboard:['Tổng quan cửa hàng','Theo dõi doanh thu dự kiến, đơn hàng và tồn kho.',null,'SELLER'],
     products: ['Sản phẩm', 'Quản lý sản phẩm và biến thể của cửa hàng.', 'Thêm sản phẩm', 'SELLER'],
     orders: ['Quản lý đơn hàng','Xác nhận, chuẩn bị và bàn giao đơn của cửa hàng.',null,'SELLER'],
     cancellations: ['Yêu cầu hủy đơn','Xem lý do hủy và phản hồi yêu cầu của khách.',null,'SELLER'],
@@ -80,8 +83,9 @@ async function enter() {
     const sections = Object.keys(screens).filter(key => account.roles.includes(screens[key][3]));
     sessionStorage.setItem('ute-user-id',String(account.id));
     if (!sections.length) return location.replace(account.roles.includes('MANAGER') ? '/manager' : '/account');
+    mountNotices();
     byId('store').innerHTML = icon('store');
-    byId('portal').textContent = account.roles.includes('ADMIN') ? 'Admin Portal' : 'Kênh người bán';
+    byId('portal').textContent = account.roles.includes('ADMIN') ? 'Quản trị sàn' : 'Kênh người bán';
     byId('person').textContent = account.fullName;
     byId('avatar').textContent = account.fullName.trim().split(/\s+/).at(-1)[0]?.toUpperCase() || 'U';
     byId('roles').textContent = [account.roles.includes('SELLER') && 'Người bán', account.roles.includes('ADMIN') && 'Quản trị viên'].filter(Boolean).join(' · ');
@@ -160,13 +164,15 @@ function openScreen(key) {
     byId('new-item').hidden = !add;
     byId('new-item').innerHTML = icon('add') + (add || '');
     filters.reset();
-    filters.hidden = ['shopReviews','messages','shopProfile','orders','cancellations'].includes(key);
+    filters.hidden = ['dashboard','shopReviews','messages','shopProfile','orders','cancellations'].includes(key);
     if (filters.hidden) {
         ++revision;
         byId('metrics').replaceChildren();
         results.removeAttribute('aria-busy');
         notice('');
-        if (key === 'orders' || key === 'cancellations') {
+        if (key === 'dashboard') {
+            dashboard(results, 'seller', path => api('/' + path));
+        } else if (key === 'orders' || key === 'cancellations') {
             showOrders(results,'seller',key);
         } else if (key === 'shopProfile') {
             const panel = document.createElement('div');

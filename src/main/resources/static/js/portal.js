@@ -27,6 +27,9 @@ paths.vouchers = paths.shopVouchers = paths.promotions;
 paths.messages = paths.chat;
 paths.shopProfile = paths.store;
 paths.manager = paths.review;
+paths.banners = paths.products;
+paths.commissions = paths.promotions;
+paths['audit-logs'] = paths.review;
 paths.shopReviews = paths.reviews;
 export const icon = key => `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[key]}"/></svg>`;
 
@@ -82,6 +85,7 @@ export function consoleLinks(roles) {
     if (admin) pages.push(['dashboard','Tổng quan','/admin']);
     if (admin || roles.includes('MANAGER')) pages.push(['manager','Trung tâm vận hành','/manager']);
     if (roles.includes('SELLER')) pages.push(
+        ['dashboard','Tổng quan cửa hàng','/manage#dashboard'],
         ['shopProfile','Thông tin cửa hàng','/manage#shopProfile'],
         ['orders','Quản lý đơn hàng','/manage#orders'], ['cancellations','Yêu cầu hủy đơn','/manage#cancellations'],
         ['products','Sản phẩm','/manage#products'], ['inventory','Tồn kho','/manage#inventory'],
@@ -94,7 +98,8 @@ export function consoleLinks(roles) {
         ['brands','Thương hiệu','/manage#brands'], ['attributes','Thuộc tính','/manage#attributes'],
         ['orders','Đơn hàng','/admin/orders'], ['users','Người dùng','/admin/users'],
         ['promotions','Khuyến mãi','/admin/promotions'], ['vouchers','Mã giảm giá sàn','/manage#vouchers'],
-        ['reviews','Đánh giá','/admin/reviews'],
+        ['reviews','Đánh giá','/admin/reviews'], ['banners','Banner','/admin/banners'], ['commissions','Hoa hồng','/admin/commissions'],
+        ['audit-logs','Nhật ký hệ thống','/admin/audit-logs'],
         ['chat','Chat hỗ trợ','/admin/chat'], ['reports','Báo cáo','/admin/reports']
     );
     return pages;

@@ -10,7 +10,10 @@
     <link rel="stylesheet" href="/css/admin.css">
     <link rel="stylesheet" href="/css/manager.css">
     <link rel="stylesheet" href="/css/orders.css">
+    <link rel="stylesheet" href="/css/notifications.css">
+    <script src="/webjars/stomp__stompjs/7.1.0/bundles/stomp.umd.min.js"></script>
     <script type="module" src="/js/manager.js"></script>
+    <link rel="stylesheet" href="/css/dashboard.css">
 </head>
 <body>
 <a href="#content" class="skip">Đến nội dung chính</a>
@@ -21,6 +24,7 @@
     <nav aria-label="Đường dẫn" class="ops-trail">
         <a href="/manager">Trung tâm vận hành</a> <span aria-hidden="true">/</span> <b id="trail"></b>
     </nav>
+    <button type="button" data-notifications hidden aria-label="Thông báo"></button>
     <a id="profile" href="/account" hidden><span id="avatar"></span><span><b id="name"></b><small id="role"></small></span></a>
 </header>
 <main id="content" tabindex="-1">
