@@ -8,7 +8,7 @@ CREATE PROCEDURE load_ute_test_shipping_v1()
 SQL SECURITY INVOKER
 demo: BEGIN
     DECLARE buyer_id, manager_id, store_a, store_b, carrier_id, sku_a, sku_b, locked_id BIGINT;
-    DECLARE t DATETIME(6) DEFAULT UTC_TIMESTAMP(6) + INTERVAL 7 HOUR;
+    DECLARE t DATETIME(6) DEFAULT UTC_TIMESTAMP(6);
     DECLARE EXIT HANDLER FOR SQLEXCEPTION
     BEGIN
         ROLLBACK;
@@ -126,7 +126,7 @@ demo: BEGIN
            (NULL,'D2UTE','Thử hủy đơn nhiều shop','PLATFORM','PERCENT',10,2,UTC_TIMESTAMP()-INTERVAL 1 DAY,UTC_TIMESTAMP()+INTERVAL 30 DAY);
     INSERT INTO voucher_usages(voucher_id,user_id,order_id,shop_order_id,discount_amount,status,used_at)
     SELECT v.id,buyer_id,so.order_id,IF(v.shop_id IS NULL,NULL,so.id),
-           SUM(IF(v.shop_id IS NULL,d.platform_cut,d.shop_cut)),IF(d.ref='CANCEL','RELEASED','APPLIED'),d.placed-INTERVAL 7 HOUR
+           SUM(IF(v.shop_id IS NULL,d.platform_cut,d.shop_cut)),IF(d.ref='CANCEL','RELEASED','APPLIED'),d.placed
     FROM d2_lines d JOIN shop_orders so ON so.shop_order_code=d.parcel_code
     JOIN vouchers v ON (v.code='D2SHOP' AND d.shop_cut>0) OR (v.code='D2UTE' AND d.platform_cut>0)
     GROUP BY v.id,so.order_id,IF(v.shop_id IS NULL,NULL,so.id),d.ref,d.placed;
@@ -173,13 +173,13 @@ demo: BEGIN
     INSERT INTO payments(order_id,transaction_code,provider,method,amount,status,paid_at,created_at,updated_at)
     SELECT o.id,CONCAT('TEST-PAY-',o.order_code),IF(o.payment_method='VIETQR','TEST','INTERNAL'),o.payment_method,
            IF(o.payment_status='CANCELLED',0,o.total_amount),o.payment_status,
-           IF(o.payment_status='SUCCESS',o.updated_at-INTERVAL 7 HOUR,NULL),o.created_at,o.updated_at
+           IF(o.payment_status='SUCCESS',o.updated_at,NULL),o.created_at,o.updated_at
     FROM orders o JOIN (SELECT DISTINCT ref FROM d2_lines) d ON o.order_code=CONCAT('UTE-D2-',d.ref);
     INSERT INTO payment_sessions(payment_id,session_code,status,expires_at,created_at)
-    SELECT p.id,p.transaction_code,'SUCCESS',p.created_at-INTERVAL 7 HOUR+INTERVAL 15 MINUTE,p.created_at
+    SELECT p.id,p.transaction_code,'SUCCESS',p.created_at+INTERVAL 15 MINUTE,p.created_at
     FROM payments p WHERE p.transaction_code='TEST-PAY-UTE-D2-QR';
     INSERT INTO cod_receipts(payment_id,shop_order_id,collected_by,amount,collected_at)
-    SELECT p.id,so.id,manager_id,so.total_amount,d.placed+INTERVAL 11 MINUTE-INTERVAL 7 HOUR
+    SELECT p.id,so.id,manager_id,so.total_amount,d.placed+INTERVAL 11 MINUTE
     FROM d2_lines d JOIN shop_orders so ON so.shop_order_code=d.parcel_code JOIN payments p ON p.order_id=so.order_id
     WHERE d.ref IN ('COMPLETE','MULTI') AND d.transit='DELIVERED';
 
