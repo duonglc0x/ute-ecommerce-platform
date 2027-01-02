@@ -1,3 +1,5 @@
+import {formatTime as time, formatDate as date} from './date-time.js';
+import {clearAccountStorage} from './session.js';
 import {dashboard} from './dashboard.js';
 import {mountNotices} from './notifications.js';
 import {disconnectChat} from './chat-socket.js';
@@ -9,8 +11,6 @@ const escapeText = value => String(value ?? '').replace(/[&<>"']/g, c => ({
 })[c]);
 const count = value => value.toLocaleString('vi-VN');
 const money = value => count(value) + ' ₫';
-const date = value => new Date(value).toLocaleDateString('vi-VN');
-const time = value => new Date(value).toLocaleString('vi-VN', {dateStyle:'short', timeStyle:'short'});
 const empty = message => `<p class="empty">${escapeText(message)}</p>`;
 const labels = {
     ACTIVE:'Hoạt động', INACTIVE:'Tạm ngừng', PENDING:'Đang chờ', BANNED:'Đã khóa', VISIBLE:'Đã hiện',
@@ -53,8 +53,7 @@ function login() {
 async function api(path, method = 'GET') {
     const response = await fetch('/api/' + path, {method,headers:{Authorization:'Bearer ' + access}});
     if (response.status === 401) {
-        sessionStorage.removeItem('ute-access');
-        sessionStorage.removeItem('ute-user-id');
+        clearAccountStorage();
         login();
     }
     if (!response.ok) throw new Error(response.status === 403 ? 'Tài khoản chưa có quyền quản trị.'
@@ -74,9 +73,8 @@ function setup() {
     el('logout').onclick = async () => {
         disconnectChat();
         try { await api('auth/logout','POST'); }
-        catch { el('notice').textContent = 'Không thể thu hồi phiên trên máy chủ.'; }
-        sessionStorage.removeItem('ute-access');
-        sessionStorage.removeItem('ute-user-id');
+        catch { sessionStorage.setItem('ute-auth-notice','Đã thoát tại đây. Chưa xác nhận được việc thu hồi phiên trên máy chủ.'); }
+        clearAccountStorage();
         location.replace('/login');
     };
 }
@@ -176,10 +174,43 @@ async function orderDetail() {
 
 async function orders() {
     if (detail) return orderDetail();
+    const tab = input.get('view');
+    const navigation = '<nav class="tools" aria-label="Tra cứu đơn hàng">' +
+        [['orders','Đơn hàng'],['payments','Thanh toán'],['events','Đối soát Casso']].map(([key,name]) =>
+            `<a class="btn-link" href="/admin/orders?view=${key}" ${key === (tab || 'orders') ? 'aria-current="page"' : ''}>${name}</a>`
+        ).join('') + '</nav>';
+    if (tab === 'payments' || tab === 'events') return navigation + await paymentTable(tab === 'events');
     const data = await get('orders',{q:term, payment:input.get('payment') || '', page});
-    return `<section class="panel">${filter('Mã đơn, người nhận, số điện thoại','payment',
+    return navigation + `<section class="panel">${filter('Mã đơn, người nhận, số điện thoại','payment',
         ['PENDING','PAID','SUCCESS','FAILED','CANCELLED','REFUNDED','PARTIALLY_REFUNDED'])}
         ${orderTable(data.items)}${pager(data)}</section>`;
+}
+
+async function paymentTable(events) {
+    const path = events ? 'admin/payments/casso-events' : 'admin/payments';
+    const data = await api(path + '?page=' + page);
+    const outcomes = {
+        SUCCESS:'Đã ghi nhận', WRONG_AMOUNT:'Sai số tiền', WRONG_ACCOUNT:'Sai tài khoản',
+        LATE:'Quá hạn', CLOSED:'Phiên đã đóng', UNKNOWN_CODE:'Không tìm thấy mã',
+        UNKNOWN_SESSION:'Không tìm thấy phiên', WRONG_PROVIDER:'Sai nhà cung cấp',
+        ORDER_CHANGED:'Đơn đã thay đổi', INVALID_AMOUNT:'Số tiền không hợp lệ',
+        NOT_CREDIT:'Không phải tiền vào', MISSING_ACCOUNT:'Thiếu tài khoản',
+        INVALID_DESCRIPTION:'Nội dung không hợp lệ', RECEIVED:'Đã tiếp nhận'
+    };
+    const headers = events
+        ? ['Giao dịch Casso','Mã thanh toán','Số tiền','Tiếp nhận','Kết quả']
+        : ['Đơn hàng','Mã thanh toán','Phương thức','Số tiền','Thanh toán lúc','Trạng thái'];
+    const rows = data.items.map(row => events ? [
+        escapeText(row.providerTransactionId), escapeText(row.paymentCode || '—'),
+        row.amount == null ? '—' : money(row.amount), time(row.receivedAt + 'Z'),
+        escapeText(outcomes[row.outcome] || row.outcome)
+    ] : [
+        `<a href="/admin/orders/${row.orderId}">${escapeText(row.orderCode)}</a>`,
+        escapeText(row.paymentCode || '—'), escapeText(row.method), money(row.amount),
+        row.paidAt ? time(row.paidAt + 'Z') : '—', pill(row.status)
+    ]);
+    return `<section class="panel"><h2>${events ? 'Đối soát Casso' : 'Giao dịch thanh toán'}</h2>
+        ${table(headers,rows)}${pager({hasNext:page+1 < data.totalPages})}</section>`;
 }
 
 async function users() {
