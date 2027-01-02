@@ -32,7 +32,7 @@ public final class Fulfilment {
     public record ParcelView(Long id, Long orderId, String orderCode, String shopOrderCode, Long shopId,
                              String shopName, LocalDateTime createdAt, LocalDateTime updatedAt, ShopOrderStatus status,
                              String receiverName, String receiverPhone, String address, String paymentMethod,
-                             String paymentStatus, int quantity, BigDecimal subtotal, BigDecimal shippingFee,
+                             String paymentStatus, long quantity, BigDecimal subtotal, BigDecimal shippingFee,
                              BigDecimal shopDiscount, BigDecimal platformDiscount, BigDecimal totalAmount,
                              BigDecimal commissionAmount, BigDecimal sellerRevenue, String note, List<Line> items,
                              List<StatusEvent> history, Delivery shipment, String refundStatus, BigDecimal refundAmount,

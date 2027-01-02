@@ -56,7 +56,7 @@ class ParcelReader {
             return new ParcelView(p.getId(), o.getId(), o.getOrderCode(), p.getShopOrderCode(), p.getShop().getId(),
                     p.getShop().getName(), o.getCreatedAt(), updatedAt, p.getStatus(), o.getReceiverName(),
                     includeAddress ? o.getReceiverPhone() : null, includeAddress ? address : null, o.getPaymentMethod(),
-                    funds.status(), lines.stream().mapToInt(Line::quantity).sum(), p.getSubtotal(), p.getShippingFee(),
+                    funds.status(), lines.stream().mapToLong(Line::quantity).sum(), p.getSubtotal(), p.getShippingFee(),
                     p.getShopDiscount(), p.getPlatformDiscount(), p.getTotalAmount(), p.getCommissionAmount(),
                     p.getSellerRevenue(), detail ? p.getNote() : null, detail ? lines : List.of(), history, delivery,
                     refund == null ? null : refund.getStatus(), refund == null ? null : refund.getAmount(),
