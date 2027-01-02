@@ -43,6 +43,12 @@ skills
 doc
 codex-skills
 docs
+/doc/
+/docs/
+*.doc
+*.docx
+~$*.doc
+~$*.docx
 
 
 # Local demo sign-in details

@@ -6,11 +6,11 @@ UTECommerce là sàn thương mại điện tử hỗ trợ nhiều cửa hàng.
 
 ## Chạy cục bộ
 
-Chuẩn bị JDK 21 và MySQL 8. Dự án có sẵn Maven Wrapper.
+Chuẩn bị JDK 21 và MySQL 8. Kiểm tra `mvn -version` để bảo đảm Maven dùng JDK 21. Có thể dùng Maven Wrapper nếu máy chưa cài Maven.
 
 1. Tạo tệp `.env` ở thư mục chứa `pom.xml` theo mẫu [.env.example](.env.example). Điền thông tin kết nối MySQL và đặt `JWT_SECRET` dài ít nhất 32 byte UTF-8. Giữ `.env` trên máy cá nhân.
 2. Với cơ sở dữ liệu phát triển **trống**, chạy [utecommerce.sql](database/utecommerce.sql) rồi [seed.sql](database/seed.sql). Nếu đã có dữ liệu, bỏ qua hai tệp này và chỉ áp dụng các bản cập nhật còn thiếu trong [database/migrations](database/migrations) theo thứ tự 001, 002, 003.
-3. Để thử giao hàng, chọn đúng cơ sở dữ liệu phát triển và chạy `database/seed-shipping-providers.sql` nếu có sẵn. Có thể nạp thêm [dữ liệu mẫu](#du-lieu-mau) để thử mua hàng.
+3. Để thử giao hàng, chọn đúng cơ sở dữ liệu phát triển và chạy `database/seed-shipping-providers.sql` để thêm các đơn vị vận chuyển. Có thể nạp thêm [dữ liệu mẫu](#du-lieu-mau) để thử mua hàng.
 4. Chạy lệnh phù hợp từ thư mục gốc của dự án.
 
    | Môi trường | Lệnh |
@@ -36,7 +36,7 @@ SOURCE database/seed-payment-voucher.sql
 
 [Seed demo](database/seed-demo.sql) cần quyền tạo bảng tạm, tạo, gọi và xóa procedure. Script tạo `load_ute_demo_v1`, nạp dữ liệu trong một giao dịch rồi xóa procedure. Nếu đã có đơn `UTE-DEMO-001`, script bỏ qua toàn bộ lần nạp tiếp theo để giữ các thay đổi khi demo. Nếu thiếu tài khoản gốc hoặc trùng khóa khác, giao dịch sẽ rollback. [Seed voucher](database/seed-payment-voucher.sql) giữ nguyên các mã đã có.
 
-Trên bản cài mới, có 3 shop, 13 danh mục, 24 sản phẩm công khai, 1 sản phẩm chờ duyệt, 35 SKU, 8 đơn hàng, 9 đánh giá và 4 hội thoại. Ảnh dùng liên kết HTTPS của DummyJSON, cần Internet để hiển thị. Giá, nội dung đánh giá và lịch sử giao dịch chỉ dùng để thử nghiệm.
+Trên bản cài mới sau khi nạp dữ liệu mẫu, có 3 shop, 13 danh mục, 24 sản phẩm công khai, 1 sản phẩm chờ duyệt, 35 SKU, 8 đơn hàng, 9 đánh giá và 4 hội thoại. Ảnh dùng liên kết HTTPS của DummyJSON, cần Internet để hiển thị. Giá, nội dung đánh giá và lịch sử giao dịch chỉ dùng để thử nghiệm.
 
 | Tài khoản mẫu | Có thể thử ngay |
 |---|---|
@@ -49,12 +49,24 @@ Trên bản cài mới, có 3 shop, 13 danh mục, 24 sản phẩm công khai, 1
 
 Tài khoản mẫu mới dùng chung mật khẩu phát triển ban đầu của `seed.sql`. Script giữ nguyên mật khẩu của các tài khoản đã có.
 
+## Cấu trúc mã nguồn
+
+Mã Java nằm trong `src/main/java/com/ute/utecommerce`. Điểm khởi động là `UtecommerceApplication`.
+
+| Package | Trách nhiệm |
+|---|---|
+| `config` | Khai báo endpoint WebSocket và cấu hình broker STOMP. |
+| `filter` | `JwtAuthenticationFilter` đọc Bearer token và thiết lập xác thực cho mỗi yêu cầu HTTP. |
+| `security` | `SecurityConfig` phân quyền API, `JwtTokenProvider` ký và xác minh JWT, `WebSocketAuthInterceptor` bảo vệ phiên và kênh STOMP. |
+| `controller`, `dto` | Tiếp nhận yêu cầu MVC, REST, STOMP và xác định dữ liệu trao đổi. |
+| `service` | Xử lý nghiệp vụ. `TokenService` quản lý phiên, xoay refresh token và kiểm tra quyền hiện tại. |
+| `repository`, `entity`, `constant` | Truy vấn, ánh xạ JPA và định nghĩa trạng thái nghiệp vụ. |
+
 ## Quản trị, thống kê và thông báo
 
-- [Quản lý tài khoản](docs/admin-management.md), [phân quyền](docs/authorization.md) và [nhật ký, hoa hồng](docs/commission.md) dành cho Admin.
-- [Dashboard theo vai trò](docs/dashboard.md) tại `/admin`, `/manage#dashboard` và `/manager`. [Quy tắc ghi nhận doanh thu](docs/revenue-statistics.md) tách ngày đặt, hoàn thành, thu tiền và hoàn tiền.
-- [Thông báo](docs/notifications.md) dùng chung [WebSocket STOMP](docs/websocket.md) với chat. Có thể xem lại tại `/account/notifications`.
-- [Kịch bản demo và kiểm thử](docs/day-3.md) và [Postman](docs/payment/UTECommerce.postman_collection.json). Bản ngày 3 dùng schema hiện hành, không cần migration hay biến môi trường mới.
+- Admin quản lý tài khoản, phân quyền, hoa hồng và nhật ký. Tại `/admin/orders`, chọn **Thanh toán** hoặc **Đối soát Casso** để tra giao dịch theo trang.
+- Dashboard theo vai trò nằm tại `/admin`, `/manage#dashboard` và `/manager`.
+- Thông báo dùng chung kết nối WebSocket STOMP với chat. Xem lịch sử tại `/account/notifications`.
 
 ## Đơn hàng và vận chuyển
 
@@ -94,7 +106,7 @@ Một số màn hình dùng chung mẫu HTML và thay đổi theo đường dẫ
 
 **Checkout và đơn hàng** dùng giá và tồn từ MySQL. Mỗi shop có đơn con, ghi chú, phí STANDARD (mặc định 30.000 VND/shop, cấu hình qua `CHECKOUT_STANDARD_FEE`) và lịch sử riêng. Khi đặt, hệ thống trừ kho và chỉ xóa các dòng đã mua. Có thể gửi lại cùng khóa nếu mất phản hồi.
 
-**Payment và Voucher** hỗ trợ thu COD theo từng shop hoặc chuyển khoản VietQR một lần cho cả đơn khi có đủ cấu hình Casso. QR chưa thanh toán hết hạn sẽ hủy đơn chờ và hoàn kho, hoàn lượt. Dùng `/manage#vouchers` cho ADMIN, `/manage#shopVouchers` cho SELLER. Checkout hỗ trợ một mã mỗi shop và một mã toàn sàn.
+**Thanh toán và voucher** hỗ trợ thu COD theo từng shop hoặc chuyển khoản VietQR một lần cho cả đơn khi có đủ cấu hình Casso. QR chưa thanh toán hết hạn sẽ hủy đơn chờ và hoàn kho, hoàn lượt. Dùng `/manage#vouchers` cho ADMIN, `/manage#shopVouchers` cho SELLER. Checkout hỗ trợ một mã mỗi shop và một mã toàn sàn.
 
 Các trang tải dữ liệu qua `/api/account`, `/api/customer/**`, `/api/admin/console/**` và các API sản phẩm bên dưới. Spring Security kiểm tra quyền ở API. Đường dẫn HTML chỉ trả về giao diện ban đầu.
 
@@ -113,7 +125,6 @@ Các trang khách hàng nằm trực tiếp trong [templates](src/main/resources
 - `cart.html`, `checkout.html`, `order-success.html` và `favorites.html` lần lượt phục vụ `/cart`, `/checkout`, `/order-success` và `/account/wishlist`.
 - `admin/dashboard.html` dùng cho nhóm trang `/admin`. `admin/manage.html` dùng cho `/manage` của người bán và quản trị viên.
 - `fragments/header.html` và `fragments/footer.html` chứa đầu và cuối trang. `fragments/cards.html`, `fragments/account.html` và `fragments/shopping.html` chứa các thành phần dùng chung cho sản phẩm, tài khoản và mua sắm.
-- `email/`, `policies/` và `shipper/` dành cho mẫu thư, chính sách và giao hàng sau này. Thư OTP hiện dùng văn bản thuần.
 
 ## Sản phẩm và tồn kho
 
@@ -161,5 +172,7 @@ Giao diện Thymeleaf dùng CSS Bootstrap có sẵn và [Be Vietnam Pro](src/mai
 |---|---|
 | Kiểm thử Java với H2 ở chế độ tương thích MySQL | `.\mvnw.cmd clean test` trên Windows hoặc `./mvnw clean test` trên Linux và macOS |
 | Kiểm thử JavaScript với Node.js 24 | `node --test src/test/js/*.test.mjs` |
+
+Nếu dùng Maven đã cài, chạy `mvn clean test` hoặc `mvn clean package` để kiểm thử và đóng gói JAR trong `target/`.
 
 Các bài kiểm thử bao gồm phân quyền, giao diện, danh mục, tồn kho, giỏ hàng, đặt và hủy đơn, thanh toán, voucher và hoàn kho khi phiên thanh toán hết hạn. Kiểm tra riêng với MySQL và môi trường Casso thử nghiệm trước khi đưa vào vận hành.
