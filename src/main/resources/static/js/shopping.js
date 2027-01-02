@@ -1,4 +1,4 @@
-import {cartRows, cartReady, editCart, reloadCart, beginCheckout, profile} from './basket.js';
+import {cartRows, cartReady, editCart, reloadCart, beginCheckout, profile, storageKey} from './basket.js';
 
 const el = name => document.getElementById('sh-' + name);
 const cart = location.pathname === '/cart';
@@ -288,6 +288,6 @@ async function init() {
 }
 
 window.addEventListener('storage', event => {
-    if (cart && !signedIn && event.key === storageKey('cart')) location.reload();
+    if (cart && !signedIn && (event.key === null || event.key === storageKey('cart'))) location.reload();
 });
 init().catch(error => empty(error.message || 'Chưa thể tải dữ liệu mua sắm',location.pathname + location.search,'Thử lại'));

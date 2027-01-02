@@ -35,7 +35,7 @@ public final class Products {
 
     public record Results<T>(List<T> items, int totalPages, long totalElements) {}
 
-    public record Item(Long id, String name, Long categoryId, Long brandId, String shopName, String imageUrl,
+    public record Item(Long id, String name, Long categoryId, Long brandId, String shopName, String shopSlug, String imageUrl,
                        BigDecimal price, BigDecimal originalPrice, long availableQuantity,
                        ProductStatus status, ApprovalStatus approvalStatus, int variantCount, Long variantId) {}
 

@@ -1,6 +1,7 @@
+import {formatTime} from './date-time.js';
 import {byId,esc,money,number,field,select,modal,button} from './manage-ui.js';
+const date = utc => formatTime(utc + 'Z');
 
-const date = utc => new Date(utc + 'Z').toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'});
 const statuses = [['ACTIVE','Hoạt động'],['INACTIVE','Tạm ẩn']];
 function localTime(utc) {
     if (!utc) return '';

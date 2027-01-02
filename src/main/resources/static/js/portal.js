@@ -1,3 +1,4 @@
+import {clearAccountStorage} from './session.js';
 const paths = {
     store:'M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0Zm2 4v9h16v-9M9 21v-6h6v6',
     dashboard:'M3 3h7v10H3z M14 3h7v6h-7z M3 17h7v4H3z M14 13h7v8h-7z',
@@ -62,8 +63,7 @@ export async function portalRequest(path, method = 'GET', body) {
     const result = await response.json().catch(() => null);
     if (token !== sessionStorage.getItem('ute-access')) throw new Error('Phiên đăng nhập đã thay đổi.');
     if (response.status === 401) {
-        sessionStorage.removeItem('ute-access');
-        sessionStorage.removeItem('ute-user-id');
+        clearAccountStorage();
         login();
     }
     if (!response.ok) {

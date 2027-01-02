@@ -51,7 +51,7 @@ public class OrderService {
         }
         CheckoutService.validateSelection(request);
         if (request.addressId() == null || request.paymentMethod() == null || request.quote() == null) {
-            throw new ResponseStatusException(BAD_REQUEST, "Vui lòng chọn địa chỉ, COD và xác nhận báo giá.");
+            throw new ResponseStatusException(BAD_REQUEST, "Vui lòng chọn địa chỉ, phương thức thanh toán và xác nhận báo giá.");
         }
         var cart = carts.findLockedByUser_Id(actor).orElseThrow(CheckoutService::missingItems);
         var ids = request.cartItemIds();

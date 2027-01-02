@@ -1,5 +1,7 @@
+import {formatTime as time} from './date-time.js';
 import {esc, money} from './manage-ui.js';
 import {icon} from './portal.js';
+export {time};
 
 export const statusNames = {
     PENDING:'Chờ xác nhận', CONFIRMED:'Đã xác nhận', PROCESSING:'Đang chuẩn bị',
@@ -16,7 +18,6 @@ export const paymentNames = {
     CANCELLED:'Đã hủy', PARTIALLY_REFUNDED:'Hoàn tiền một phần', REFUNDED:'Đã hoàn tiền'
 };
 
-export const time = value => value ? new Date(value).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'}) : '—';
 export const badge = (status, labels = statusNames) =>
     `<span class="ord-badge" data-status="${esc(status)}">${esc(labels[status] || status)}</span>`;
 

@@ -1,3 +1,4 @@
+import {clearAccountStorage} from './session.js';
 import {dashboard} from './dashboard.js';
 import {mountNotices} from './notifications.js';
 import {disconnectChat} from './chat-socket.js';
@@ -47,9 +48,7 @@ function setup(user) {
         disconnectChat();
         try { await portalRequest('auth/logout','POST'); }
         catch { sessionStorage.setItem('ute-auth-notice','Đã thoát tại đây. Chưa xác nhận được việc thu hồi phiên trên máy chủ.'); }
-        sessionStorage.removeItem('ute-access');
-        sessionStorage.removeItem('ute-user-id');
-        sessionStorage.removeItem('ute-merge');
+        clearAccountStorage();
         location.replace('/login');
     };
     if (section === 'dashboard') byId('actions').innerHTML = `<a class="btn-link gold" href="/manager/shops?status=PENDING">${icon('review')}Xét duyệt cửa hàng</a>`;

@@ -1,3 +1,4 @@
+import {formatTime} from './date-time.js';
 import {request} from './basket.js';
 
 export function voucherPicker({el,node,money,apply}) {
@@ -20,7 +21,7 @@ export function voucherPicker({el,node,money,apply}) {
                 const value = voucher.discountType === 'PERCENT' ? voucher.discountValue + '%' : money(voucher.discountValue);
                 const cap = voucher.maxDiscount == null ? '' : ', tối đa ' + money(voucher.maxDiscount);
                 const products = voucher.productIds?.length ? ' · Chỉ áp dụng cho sản phẩm chỉ định' : '';
-                const expiry = new Date(voucher.endAt + 'Z').toLocaleString('vi-VN');
+                const expiry = formatTime(voucher.endAt + 'Z');
                 const select = node('button','Chọn mã','sh-button sh-navy');
                 select.onclick = () => {
                     dialog.close();

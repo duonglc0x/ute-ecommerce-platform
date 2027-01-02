@@ -199,7 +199,10 @@ public class OrderQueryService {
 
         <T> List<T> rows(String projection, String fetch, Class<T> type) {
             String selected = status == null ? "" : " and " + key + ".status = :state";
-            var query = query("select " + projection + source + fetch + where + selected
+            String rowSource = board == Board.REQUESTS
+                    ? " from OrderCancelRequest c join fetch c.shopOrder p join fetch p.order join fetch p.shop"
+                    : source;
+            var query = query("select " + projection + rowSource + fetch + where + selected
                     + " order by " + date + " desc, " + key + ".id desc", type);
             if (status != null) query.setParameter("state", status);
             return query.setFirstResult(page * SIZE).setMaxResults(SIZE).getResultList();

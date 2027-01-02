@@ -121,3 +121,17 @@ test('failed heart mutation preserves state and 401 clears account cache without
     assert.equal(local.getItem(guest),null);
     assert.match(location.redirect,/^\/login/);
 });
+
+test('sign-out clears the current checkout draft and preserves the guest basket', async () => {
+    const session = signIn(7);
+    const local = storage({[guest]:'[]'});
+    const basket = await page(local,session,path => path === '/api/account' ? account(7) : path.endsWith('/ids') ? [] : cart);
+    await ready(basket);
+    session.setItem('ute-shop:7:pending-order','private note');
+    session.setItem('ute-shop:7:checkout','selection');
+    basket.clearSession();
+    for (const key of ['ute-access','ute-user-id','ute-merge','ute-shop:7:pending-order','ute-shop:7:checkout']) {
+        assert.equal(session.getItem(key),null);
+    }
+    assert.equal(local.getItem(guest),'[]');
+});

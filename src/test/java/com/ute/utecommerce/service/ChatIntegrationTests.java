@@ -4,6 +4,7 @@ import com.ute.utecommerce.constant.*;
 import com.ute.utecommerce.dto.Chat.*;
 import com.ute.utecommerce.entity.*;
 import com.ute.utecommerce.repository.RoleRepository;
+import com.ute.utecommerce.security.JwtTokenProvider;
 import io.jsonwebtoken.Jwts;
 import io.jsonwebtoken.security.Keys;
 import jakarta.persistence.EntityManager;
@@ -37,6 +38,7 @@ class ChatIntegrationTests {
     @LocalServerPort int port;
     @Autowired ChatService chat;
     @Autowired TokenService tokens;
+    @Autowired JwtTokenProvider jwt;
     @Autowired OperationNotifications notices;
     @Autowired CustomerAccountService accounts;
     @Autowired RoleRepository roles;
@@ -343,7 +345,7 @@ class ChatIntegrationTests {
 
     @Test
     void rejectsInvalidExpiredAndRevokedJwtAndBrokerBypass() throws Exception {
-        var ref = tokens.verify(customerJwt);
+        var ref = jwt.verify(customerJwt);
         var secret = environment.getRequiredProperty("jwt.secret");
         var expired = Jwts.builder().issuer("utecommerce").id(String.valueOf(ref.id())).subject(ref.subject())
                 .expiration(Date.from(Instant.now().minusSeconds(60)))

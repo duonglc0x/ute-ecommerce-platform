@@ -253,7 +253,8 @@ demo: BEGIN
     JOIN product_images i ON i.product_id=p.id AND i.is_primary=1;
 
     INSERT INTO order_status_history(shop_order_id,changed_by,old_status,new_status,created_at)
-    SELECT so.id,IF(h.step IN ('PENDING','COMPLETED'),o.user_id,sh.owner_id),
+    SELECT so.id,CASE WHEN h.step IN ('PENDING','COMPLETED') THEN o.user_id
+                      WHEN h.step='DELIVERED' THEN collector ELSE sh.owner_id END,
            h.prev,h.step,o.created_at + INTERVAL h.hours_elapsed HOUR
     FROM demo_orders d JOIN orders o ON o.order_code=CONCAT('UTE-DEMO-',d.ref)
     JOIN shop_orders so ON so.order_id=o.id JOIN shops sh ON sh.id=so.shop_id
@@ -265,6 +266,31 @@ demo: BEGIN
         UNION ALL SELECT 'SHIPPING','DELIVERED',48
         UNION ALL SELECT 'DELIVERED','COMPLETED',72
     ) h ON o.created_at + INTERVAL h.hours_elapsed HOUR <= o.updated_at;
+
+    -- A shipped parcel must have a carrier and tracking history for the manager workflow.
+    INSERT INTO shipping_providers(code,name,status)
+    SELECT 'UTE_EXPRESS','UTE Express','ACTIVE'
+    WHERE NOT EXISTS (SELECT 1 FROM shipping_providers WHERE code='UTE_EXPRESS');
+
+    INSERT INTO shipments(shop_order_id,provider_id,tracking_number,status,shipping_fee,
+                          shipped_at,delivered_at,created_at,updated_at)
+    SELECT so.id,sp.id,CONCAT('UTEX-',so.shop_order_code),
+           IF(d.phase='SHIPPING','IN_TRANSIT','DELIVERED'),so.shipping_fee,
+           d.placed + INTERVAL 24 HOUR,IF(d.phase='SHIPPING',NULL,d.placed + INTERVAL 48 HOUR),
+           d.placed + INTERVAL 24 HOUR,d.placed + INTERVAL IF(d.phase='SHIPPING',24,48) HOUR
+    FROM demo_orders d JOIN orders o ON o.order_code=CONCAT('UTE-DEMO-',d.ref)
+    JOIN shop_orders so ON so.order_id=o.id JOIN shipping_providers sp ON sp.code='UTE_EXPRESS'
+    WHERE d.phase IN ('SHIPPING','DELIVERED','COMPLETED');
+
+    INSERT INTO shipment_tracking(shipment_id,status,event_at,created_at)
+    SELECT s.id,h.step,d.placed + INTERVAL h.hours_elapsed HOUR,d.placed + INTERVAL h.hours_elapsed HOUR
+    FROM demo_orders d JOIN orders o ON o.order_code=CONCAT('UTE-DEMO-',d.ref)
+    JOIN shop_orders so ON so.order_id=o.id JOIN shipments s ON s.shop_order_id=so.id
+    JOIN (
+        SELECT 'IN_TRANSIT' AS step,24 AS hours_elapsed
+        UNION ALL SELECT 'OUT_FOR_DELIVERY',36
+        UNION ALL SELECT 'DELIVERED',48
+    ) h ON d.placed + INTERVAL h.hours_elapsed HOUR <= s.updated_at;
 
     INSERT INTO payments(order_id,transaction_code,method,amount,status,paid_at,created_at,updated_at)
     SELECT o.id,CONCAT('PAY-DEMO-',d.ref),'COD',o.total_amount,o.payment_status,

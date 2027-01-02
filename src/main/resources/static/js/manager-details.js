@@ -1,6 +1,8 @@
+import {formatTime as time} from './date-time.js';
 import {icon, portalRequest} from './portal.js';
 import {byId, esc, modal} from './manage-ui.js';
 import {productInfo} from './product-editor.js';
+export {time};
 
 export const labels = {
     PENDING:'Chờ duyệt', ACTIVE:'Đang hoạt động', SUSPENDED:'Tạm ngưng', REJECTED:'Đã từ chối',
@@ -33,7 +35,6 @@ export function auditState(entry, value) {
     const roles = {ADMIN:'Quản trị viên', SELLER:'Người bán', CUSTOMER:'Khách hàng', MANAGER:'Quản lý vận hành'};
     return esc(value.replace(/[A-Z_]+/g, word => roles[word] || labels[word] || word));
 }
-export const time = value => new Date(value).toLocaleString('vi-VN',{dateStyle:'short',timeStyle:'short'});
 export function pill(value) {
     const color = ['ACTIVE','APPROVED','VISIBLE','COMPLETED'].includes(value) ? 'ok'
         : ['REJECTED','HIDDEN','CANCELLED'].includes(value) ? 'bad'

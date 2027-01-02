@@ -1,3 +1,4 @@
+import {formatTime} from './date-time.js';
 import {cartReady, reloadCart, request, storageKey} from './basket.js';
 
 import {voucherPicker} from './checkout-vouchers.js';
@@ -86,7 +87,7 @@ export async function openOrder({el,node,money,empty,media,success}) {
         }
         el('current').textContent = 'Đặt hàng thành công';
         document.title = 'Đặt hàng thành công | UTECommerce';
-        el('placed').textContent = 'Đặt lúc ' + new Date(order.createdAt).toLocaleString('vi-VN');
+        el('placed').textContent = 'Đặt lúc ' + formatTime(order.createdAt);
         el('order-code').textContent = order.orderCode;
         el('recipient').textContent = receiver(order.delivery);
         el('destination').textContent = addressText(order.delivery);

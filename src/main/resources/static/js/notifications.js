@@ -1,12 +1,10 @@
+import {formatTime as noticeTime} from './date-time.js';
 import {icon} from './portal.js';
 import {chatApi, observeNotices} from './chat-socket.js';
 
 const target = /^\/(?:products(?:\/[0-9]+)?|promotions|shops\/[a-z0-9-]+|account\/orders(?:\/[0-9]+)?|seller\/register|manage#(?:shopProfile|products|orders|cancellations|shopReviews|inventory)|manager\/(?:shops|products|shipments|cancellations)|admin\/(?:orders(?:\/[0-9]+)?|audit-logs))$/;
 export const validNoticeTarget = value => typeof value === 'string' && target.test(value);
-export const noticeTime = value => {
-    const [date, time] = value.split('T');
-    return date.split('-').reverse().join('/') + ' ' + time.slice(0,5);
-};
+export {noticeTime};
 export const noticeTypes = {
     ORDER:'Đơn hàng', ORDER_CREATED:'Đơn mới', ORDER_CONFIRMED:'Xác nhận đơn', ORDER_PROCESSING:'Chuẩn bị hàng',
     ORDER_SHIPPED:'Bàn giao', SHIPMENT_OUT_FOR_DELIVERY:'Đang giao', SHIPMENT_FAILED:'Giao thất bại',

@@ -162,10 +162,19 @@ class ProductApiTests {
         mvc.perform(get(store + "/products").param("categoryId", parent.toString())
                         .param("sort","priceAsc").param("q",key))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.totalElements").value(1))
-                .andExpect(jsonPath("$.items[0].id").value(product.id()));
+                .andExpect(jsonPath("$.items[0].id").value(product.id()))
+                .andExpect(jsonPath("$.items[0].shopSlug").value("owner-" + key));
         mvc.perform(get("/api/shops/other-" + key + "/products")).andExpect(jsonPath("$.totalElements").value(0));
         mvc.perform(get(CATALOG + "/" + product.id())).andExpect(jsonPath("$.shopSlug").value("owner-" + key));
-        transactions.executeWithoutResult(tx -> em.find(Shop.class, product.shopId()).setStatus(ShopStatus.SUSPENDED));
+        transactions.executeWithoutResult(tx -> em.find(Shop.class, product.shopId()).getOwner()
+                .setStatus(com.ute.utecommerce.constant.UserStatus.BANNED));
+        mvc.perform(get(store)).andExpect(status().isNotFound());
+        mvc.perform(get(store + "/products")).andExpect(status().isNotFound());
+        transactions.executeWithoutResult(tx -> {
+            var shop = em.find(Shop.class, product.shopId());
+            shop.getOwner().setStatus(com.ute.utecommerce.constant.UserStatus.ACTIVE);
+            shop.setStatus(ShopStatus.SUSPENDED);
+        });
         mvc.perform(get(store)).andExpect(status().isNotFound());
         mvc.perform(get(store + "/products")).andExpect(status().isNotFound());
         assertHidden(product.id());

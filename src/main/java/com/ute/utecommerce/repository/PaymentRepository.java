@@ -4,9 +4,16 @@ import com.ute.utecommerce.constant.PaymentStatus;
 import com.ute.utecommerce.entity.Payment;
 import java.util.List;
 import java.util.Optional;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.jpa.repository.EntityGraph;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface PaymentRepository extends JpaRepository<Payment, Long> {
+
+    @Override
+    @EntityGraph(attributePaths = "order")
+    Page<Payment> findAll(Pageable pageable);
 
     @org.springframework.data.jpa.repository.Query("select p.order.id from Payment p where p.transactionCode = :code")
     Optional<Long> orderIdForCode(String code);

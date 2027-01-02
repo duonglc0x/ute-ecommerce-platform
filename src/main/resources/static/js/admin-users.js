@@ -1,3 +1,4 @@
+import {formatDate as date, formatTime} from './date-time.js';
 import {portalRequest, table, icon} from './portal.js';
 import {byId, esc, money, field, select, area, modal} from './manage-ui.js';
 
@@ -14,14 +15,6 @@ const historyLabels = {
     CHANGE_ROLES:'Thay đổi vai trò', CHANGE_STATUS:'Thay đổi trạng thái'
 };
 const shopLabels = {PENDING:'Chờ duyệt', ACTIVE:'Hoạt động', SUSPENDED:'Tạm ngưng', REJECTED:'Bị từ chối'};
-const calendar = new Intl.DateTimeFormat('vi-VN', {
-    timeZone:'Asia/Ho_Chi_Minh', day:'2-digit', month:'2-digit', year:'numeric'
-});
-const clock = new Intl.DateTimeFormat('vi-VN', {
-    timeZone:'Asia/Ho_Chi_Minh', hour:'2-digit', minute:'2-digit', hourCycle:'h23'
-});
-const date = value => calendar.format(new Date(value));
-
 function identity(user) {
     const image = /^https:\/\//i.test(user.avatarUrl)
         ? `<img class="person-avatar" src="${esc(user.avatarUrl)}" alt="" referrerpolicy="no-referrer" loading="lazy">`
@@ -50,7 +43,7 @@ function history(rows) {
     if (!rows.length) return '<p>Chưa có thao tác quản lý tài khoản.</p>';
     return rows.map(row => `<div class="rowline">
         <div><b>${esc(historyLabels[row.action] || 'Thay đổi tài khoản')}</b>
-        <small>${esc(row.actorName)} · ${date(row.createdAt)} ${clock.format(new Date(row.createdAt))}</small>
+        <small>${esc(row.actorName)} · ${formatTime(row.createdAt)}</small>
         <p>${esc(row.reason)}</p></div></div>`).join('');
 }
 
