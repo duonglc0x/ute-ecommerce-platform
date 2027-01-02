@@ -1,12 +1,13 @@
+import {formatTime as stamp} from './date-time.js';
 import {icon, portalRequest} from './portal.js';
 import {esc, money} from './manage-ui.js';
 import {statusNames, shipmentNames} from './order-display.js';
 import {label, detailButton} from './manager-details.js';
+export {stamp};
 
 const endpoints = {admin:'admin/console/dashboard', manager:'manager/dashboard/statistics', seller:'seller/dashboard'};
 const counts = new Intl.NumberFormat('vi-VN',{maximumFractionDigits:2});
 const day = value => value.split('-').reverse().join('/');
-export const stamp = value => value ? day(value.slice(0,10)) + ' ' + value.slice(11,16) : '—';
 const none = '<p class="db-none">Chưa có dữ liệu.</p>';
 const today = () => new Intl.DateTimeFormat('sv-SE',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());
 export function dates(preset, to = today()) {

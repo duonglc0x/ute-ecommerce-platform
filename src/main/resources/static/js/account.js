@@ -1,3 +1,4 @@
+import {formatTime as date} from './date-time.js';
 import {favorites, toggleFavorite, addToCart, profile as accountReady, wishlistReady, clearSession} from './basket.js';
 import {validNoticeTarget, noticeTime, noticeTypes, signalChange} from './notifications.js';
 import {announce} from './site.js';
@@ -20,7 +21,6 @@ const escape = text => String(text ?? '').replace(/[&<>"']/g, ch => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
 })[ch]);
 const currency = amount => Number(amount).toLocaleString('vi-VN') + ' ₫';
-const date = value => new Date(value).toLocaleString('vi-VN',{dateStyle:'medium',timeStyle:'short'});
 const image = url => /^https:\/\//i.test(url) ? `<img alt="" src="${escape(url)}" loading="lazy" referrerpolicy="no-referrer">` : '<span class="ac-placeholder">UTE</span>';
 const fullAddress = row => [row.addressDetail,row.ward,row.district,row.province].filter(Boolean).join(', ');
 

@@ -1,3 +1,4 @@
+import {formatDate} from './date-time.js';
 const byId = id => document.getElementById(id);
 const productId = location.pathname.match(/^\/products\/(\d+)\/?$/)?.[1];
 const shopPath = location.pathname.startsWith('/shops/') ? location.pathname : '';
@@ -148,7 +149,7 @@ function renderStorefront(shop) {
     const rating = shop.reviewCount
         ? shop.averageRating.toLocaleString('vi-VN', {maximumFractionDigits: 1}) + '/5 (' + shop.reviewCount + ' đánh giá)'
         : 'Chưa có đánh giá';
-    const joined = new Date(shop.createdAt).toLocaleDateString('vi-VN');
+    const joined = formatDate(shop.createdAt);
     byId('store-stats').append(element('li', rating), element('li', shop.productCount + ' sản phẩm'),
         element('li', 'Tham gia ' + joined));
     chatLink(byId('shop-chat'), {shopId: shop.id});

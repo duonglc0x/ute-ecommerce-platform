@@ -1,8 +1,8 @@
+import {formatTime as stamp} from './date-time.js';
 const levels = [5,4,3,2,1];
 const esc = text => String(text ?? '').replace(/[&<>"']/g, c => ({
     '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;'
 })[c]);
-const stamp = value => new Date(value).toLocaleString('vi-VN',{dateStyle:'medium',timeStyle:'short'});
 const secure = url => /^https:\/\//i.test(url);
 const score = stats => stats.total ? Number(stats.average).toFixed(1) : '—';
 const star = '<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M12 2l3 6 7 1-5 5 1 7-6-3-6 3 1-7-5-5 7-1z"/></svg>';

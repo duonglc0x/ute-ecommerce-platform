@@ -1,3 +1,4 @@
+import {formatDate} from './date-time.js';
 import {portalRequest} from './portal.js';
 import {esc, field, area} from './manage-ui.js';
 
@@ -31,7 +32,7 @@ function summary(shop, seller) {
         <p>${description}</p>
         ${shop.rejectionReason ? `<p><strong>Lý do</strong> · ${esc(shop.rejectionReason)}</p>` : ''}
         <div class="sf-row">
-            <span>${seller ? 'Tham gia' : 'Ngày đăng ký'} <b>${new Date(shop.createdAt).toLocaleDateString('vi-VN')}</b></span>
+            <span>${seller ? 'Tham gia' : 'Ngày đăng ký'} <b>${formatDate(shop.createdAt)}</b></span>
             ${seller ? `<span>Sản phẩm <b>${shop.productCount}</b></span>
                 <span>Đánh giá <b>${shop.reviewCount}</b></span>
                 <span>Điểm trung bình <b>${avg}</b></span>` : ''}
