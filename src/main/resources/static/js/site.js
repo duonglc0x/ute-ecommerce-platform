@@ -45,8 +45,16 @@ async function initHeader() {
     logout.onclick = async () => {
         logout.disabled = true;
         disconnectChat();
-        try { await fetch('/api/auth/logout',{method:'POST',headers}); }
-        finally { clearSession(); location.replace('/'); }
+        let destination = '/';
+        try {
+            const response = await fetch('/api/auth/logout',{method:'POST',headers});
+            if (!response.ok) throw new Error();
+        } catch {
+            sessionStorage.setItem('ute-auth-notice','Đã thoát tại đây. Chưa xác nhận được việc thu hồi phiên trên máy chủ.');
+            destination = '/login';
+        }
+        clearSession();
+        location.replace(destination);
     };
     const me = await profile;
     if (sessionStorage.getItem('ute-access') !== token) return;

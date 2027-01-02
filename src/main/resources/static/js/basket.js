@@ -1,3 +1,4 @@
+import {clearAccountStorage} from './session.js';
 // Account data lives in memory for this document. Only the verified profile selects a legacy key.
 const token = sessionStorage.getItem('ute-access');
 const validId = id => Number.isSafeInteger(id) && id > 0;
@@ -16,13 +17,7 @@ export function storageKey(list) {
 
 export function clearSession() {
     if (token !== sessionStorage.getItem('ute-access')) return;
-    const id = sessionStorage.getItem('ute-user-id');
-    for (const key of Object.keys(sessionStorage)) {
-        if (key.startsWith('ute-shop:' + id + ':')) sessionStorage.removeItem(key);
-    }
-    sessionStorage.removeItem('ute-access');
-    sessionStorage.removeItem('ute-user-id');
-    sessionStorage.removeItem('ute-merge');
+    clearAccountStorage();
     cart = [];
     wishlist = [];
     account = null;

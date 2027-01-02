@@ -1,3 +1,5 @@
+import {formatTime} from './date-time.js';
+import {clearAccountStorage} from './session.js';
 import {dashboard} from './dashboard.js';
 import {mountNotices} from './notifications.js';
 import {icon, consoleLinks} from './portal.js';
@@ -48,8 +50,7 @@ function signOut(message = '') {
     disconnectChat();
     ++revision;
     token = null;
-    sessionStorage.removeItem('ute-access');
-    sessionStorage.removeItem('ute-user-id');
+    clearAccountStorage();
     byId('editor').close();
     byId('workspace').hidden = true;
     byId('welcome').hidden = false;
@@ -346,7 +347,7 @@ async function movements(row, index = 0) {
     const history = result.items.map(m => `<div class="block">
         <div class="between"><b>${m.transactionType === 'INITIAL' ? 'Tồn đầu kỳ' : m.quantityDelta > 0 ? 'Nhập kho' : 'Xuất kho'}</b>
         <span class="tag ${m.quantityDelta > 0 ? 'ok' : 'warn'}">${m.quantityDelta > 0 ? '+' : ''}${m.quantityDelta}</span></div>
-        ${m.stockBefore} → ${m.stockAfter}<span class="sub">${new Date(m.createdAt).toLocaleString('vi-VN')}</span>
+        ${m.stockBefore} → ${m.stockAfter}<span class="sub">${formatTime(m.createdAt)}</span>
         <p>${esc(m.note)}</p></div>`).join('');
     modal('Lịch sử kho · ' + row.sku,history ? history + pager(result.totalElements,result.totalPages,index) : '<p>Chưa có giao dịch.</p>');
     byId('fields').onclick = event => {
