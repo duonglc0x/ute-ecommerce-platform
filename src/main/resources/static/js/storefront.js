@@ -1,3 +1,4 @@
+import {announce} from './site.js';
 import {productCard, getJson} from './cards.js';
 
 const byId = id => document.getElementById(id);
@@ -47,9 +48,9 @@ function departments(categories) {
 }
 
 function shops(items) {
-    const shops = [...new Set(items.map(p => p.shopName))].slice(0,3);
-    byId('shops').hidden = !shops.length;
-    shops.forEach(name => byId('shop-list').append(tile(name, '/products?q=' + encodeURIComponent(name), null,
+    const shops = new Map(items.map(p => [p.shopSlug, p.shopName]));
+    byId('shops').hidden = !shops.size;
+    [...shops].slice(0,3).forEach(([slug, name]) => byId('shop-list').append(tile(name, '/shops/' + encodeURIComponent(slug), null,
         'M4 10v11h16V10M2 8l2-5h16l2 5v1a2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0 2.5 2.5 0 0 1-5 0ZM9 21v-6h6v6')));
 }
 

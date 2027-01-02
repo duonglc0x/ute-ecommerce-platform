@@ -33,6 +33,7 @@ public class ProductQueryService {
     private Shop activeShop(String slug) {
         return shops.findBySlug(slug)
                 .filter(s -> s.getStatus() == com.ute.utecommerce.constant.ShopStatus.ACTIVE)
+                .filter(s -> s.getOwner().getStatus() != com.ute.utecommerce.constant.UserStatus.BANNED)
                 .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Cửa hàng không hoạt động."));
     }
 
@@ -89,7 +90,7 @@ public class ProductQueryService {
         return rows.stream().filter(p -> !published || grouped.containsKey(p.getId())).map(p -> {
             var options = grouped.getOrDefault(p.getId(), List.of());
             var first = options.isEmpty() ? null : options.getFirst();
-            return new Item(p.getId(), p.getName(), p.getCategory().getId(), brandId(p), p.getShop().getName(),
+            return new Item(p.getId(), p.getName(), p.getCategory().getId(), brandId(p), p.getShop().getName(), p.getShop().getSlug(),
                     photos.getOrDefault(p.getId(), first == null ? null : first.getImageUrl()),
                     first == null ? null : first.getPrice(), first == null ? null : first.getOriginalPrice(),
                     options.stream().mapToLong(ProductQueryService::available).sum(),
