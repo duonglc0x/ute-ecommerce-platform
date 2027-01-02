@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="vi" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Không thể mở trang | UTECommerce</title>
+    <link rel="icon" href="/images/favicon.png">
+    <link rel="stylesheet" href="/css/be-vietnam-pro/font.css">
+    <link rel="stylesheet" href="/css/bootstrap.min.css">
+    <link rel="stylesheet" href="/css/account.css">
+</head>
+<body class="auth-page">
+<main class="auth-panel ac">
+    <div class="auth-art"><a class="auth-brand" href="/">UTECommerce</a></div>
+    <section class="auth-box ac-stack" th:switch="${status}">
+        <small th:text="|Mã lỗi ${status}|"></small>
+        <h1 th:case="401">Vui lòng đăng nhập để tiếp tục</h1>
+        <h1 th:case="403">Bạn không có quyền truy cập trang này</h1>
+        <h1 th:case="404">Không tìm thấy trang</h1>
+        <h1 th:case="*">Không thể mở trang. Vui lòng thử lại sau.</h1>
+        <a class="ac-btn ac-gold" th:if="${status == 401}" href="/login">Đăng nhập</a>
+        <a class="ac-btn" href="/">Về trang chủ</a>
+    </section>
+</main>
+</body>
+</html>

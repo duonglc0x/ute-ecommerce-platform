@@ -29,6 +29,7 @@ class ManagerAccessTests {
     @Autowired ObjectMapper json;
     @Autowired PasswordEncoder encoder;
     @Autowired UserRepository users;
+    @Autowired RefreshTokenRepository sessions;
     @Autowired UserRoleRepository grants;
     @Autowired RoleRepository roles;
     @Autowired NotificationRepository notifications;
@@ -74,6 +75,19 @@ class ManagerAccessTests {
         var payload = json.readTree(Base64.getUrlDecoder().decode(pair.accessToken().split("\\.")[1]));
         assertThat(json.convertValue(payload.get("roles"), String[].class)).containsExactlyInAnyOrder(expected);
         assertThat(pair.roles()).containsExactlyInAnyOrder(expected);
+    }
+
+    @Test
+    void expiredSessionRejectsBothAccessAndRotation() throws Exception {
+        var user = person("CUSTOMER");
+        var pair = login(user);
+        transaction.executeWithoutResult(tx -> sessions.findByUser_IdAndRevokedAtIsNull(user.getId())
+                .getFirst().setExpiresAt(java.time.LocalDateTime.now(java.time.ZoneOffset.UTC).minusMinutes(1)));
+        mvc.perform(get("/api/account").header("Authorization", bearer(pair)))
+                .andExpect(status().isUnauthorized());
+        mvc.perform(post("/api/auth/refresh").contentType("application/json")
+                        .content(json.writeValueAsBytes(Map.of("refreshToken", pair.refreshToken()))))
+                .andExpect(status().isUnauthorized());
     }
 
     @Test

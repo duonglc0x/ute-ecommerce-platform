@@ -60,8 +60,10 @@ class AccountApiTests {
         String jwt = field(pair, "accessToken");
         me(jwt).andExpect(status().isOk()).andExpect(jsonPath("$.roles[0]").value("CUSTOMER"))
                 .andExpect(jsonPath("$.passwordHash").doesNotExist());
-        me(jwt + "bogus").andExpect(status().isUnauthorized());
-        mvc.perform(get("/api/admin/users").header("Authorization","Bearer " + jwt)).andExpect(status().isForbidden());
+        me(jwt + "bogus").andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").isNotEmpty());
+        mvc.perform(get("/api/admin/users").header("Authorization","Bearer " + jwt))
+                .andExpect(status().isForbidden()).andExpect(jsonPath("$.message").isNotEmpty());
         String refresh = "{\"refreshToken\":\"" + field(pair,"refreshToken") + "\"}";
         String next = field(auth("refresh",refresh),"accessToken");
         auth("refresh",refresh).andExpect(status().isUnauthorized());
@@ -88,6 +90,17 @@ class AccountApiTests {
                 .andExpect(jsonPath("$.roles.length()").value(1)).andExpect(jsonPath("$.roles[0]").value("CUSTOMER"));
         mvc.perform(get("/api/manager/dashboard").header("Authorization", "Bearer " + token))
                 .andExpect(status().isForbidden());
+    }
+
+    @Test
+    void invalidBearerDoesNotBlockPublicCatalogOrExposeProtectedData() throws Exception {
+        mvc.perform(get("/api/catalog/options").header("Authorization", "Bearer invalid"))
+                .andExpect(status().isOk());
+        mvc.perform(get("/api/notifications").header("Authorization", "Bearer invalid"))
+                .andExpect(status().isUnauthorized())
+                .andExpect(content().contentTypeCompatibleWith("application/json"))
+                .andExpect(jsonPath("$.message").isNotEmpty())
+                .andExpect(jsonPath("$.trace").doesNotExist());
     }
 
     @Test

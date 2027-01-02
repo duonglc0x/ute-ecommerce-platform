@@ -3,9 +3,8 @@ package com.ute.utecommerce.service;
 import com.ute.utecommerce.dto.Accounts.Tokens;
 import com.ute.utecommerce.entity.*;
 import com.ute.utecommerce.repository.*;
-import io.jsonwebtoken.*;
-import io.jsonwebtoken.security.Keys;
-import javax.crypto.SecretKey;
+import com.ute.utecommerce.security.JwtTokenProvider;
+import com.ute.utecommerce.security.JwtTokenProvider.SessionRef;
 import java.nio.charset.StandardCharsets;
 import java.security.*;
 import java.time.*;
@@ -24,22 +23,18 @@ public class TokenService {
     private final RefreshTokenRepository sessions;
     private final UserRepository users;
     private final UserRoleRepository grants;
-    private final SecretKey key;
-    private final JwtParser parser;
-    private final long accessMs;
+    private final JwtTokenProvider jwt;
     private final long refreshMs;
     private final SecureRandom random = new SecureRandom();
 
     public TokenService(RefreshTokenRepository sessions, UserRepository users, UserRoleRepository grants,
-                        @Value("${jwt.secret}") String secret, @Value("${jwt.expiration}") long accessMs,
+                        JwtTokenProvider jwt,
                         @Value("${jwt.refresh-expiration}") long refreshMs) {
         this.sessions = sessions;
         this.users = users;
         this.grants = grants;
-        this.accessMs = accessMs;
+        this.jwt = jwt;
         this.refreshMs = refreshMs;
-        key = Keys.hmacShaKeyFor(secret.getBytes(StandardCharsets.UTF_8));
-        parser = Jwts.parser().verifyWith(key).requireIssuer("utecommerce").build();
     }
 
     static LocalDateTime now() {
@@ -68,14 +63,10 @@ public class TokenService {
         session.setTokenHash(hash(raw));
         session.setExpiresAt(now().plus(Duration.ofMillis(refreshMs)));
         sessions.save(session);
-        Instant issued = Instant.now();
         // A snapshot for UI routing. resume() always authorizes against current database grants.
         var roles = new TreeSet<String>();
         grants.findByUser_Id(user.getId()).forEach(grant -> roles.add(grant.getRole().getName()));
-        String jwt = Jwts.builder().issuer("utecommerce").subject(user.getId().toString()).claim("roles", roles)
-                .id(session.getId().toString()).issuedAt(Date.from(issued))
-                .expiration(Date.from(issued.plusMillis(accessMs))).signWith(key).compact();
-        return new Tokens(jwt, raw, accessMs / 1000, roles);
+        return new Tokens(jwt.issue(user.getId(), session.getId(), roles), raw, jwt.lifetimeSeconds(), roles);
     }
 
     @Transactional
@@ -98,24 +89,6 @@ public class TokenService {
 
     void revokeAll(Long id) {
         sessions.findByUser_IdAndRevokedAtIsNull(id).forEach(s -> s.setRevokedAt(now()));
-    }
-
-    @Transactional(readOnly=true)
-    public Authentication authenticate(String jwt) {
-        return resume(verify(jwt));
-    }
-
-    // Keep only verified claims on the socket, never the bearer token itself.
-    public record SessionRef(long id, String subject, Instant expiresAt) {}
-
-    public SessionRef verify(String jwt) {
-        try {
-            Claims claims = parser.parseSignedClaims(jwt).getPayload();
-            if (claims.getExpiration() == null) return null;
-            return new SessionRef(Long.parseLong(claims.getId()), claims.getSubject(), claims.getExpiration().toInstant());
-        } catch (JwtException | IllegalArgumentException ex) {
-            return null;
-        }
     }
 
     @Transactional(readOnly=true)
